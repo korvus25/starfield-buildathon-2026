@@ -7,7 +7,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.error
 import urllib.request
 
 
@@ -15,7 +14,8 @@ def healthy(url):
     try:
         with urllib.request.urlopen(url + "/health", timeout=1) as response:
             return response.status == 200
-    except (urllib.error.URLError, TimeoutError):
+    except OSError:
+        # Docker may publish the port before the container has started listening.
         return False
 
 
