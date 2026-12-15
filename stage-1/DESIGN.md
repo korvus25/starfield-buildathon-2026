@@ -32,8 +32,17 @@ Edit only files you own. Need a change in someone else's file? Ask the owner in 
 4. Startup: `snapshot, events = store.load()`; `State.from_dict(snapshot)` (or empty), then
    `state.apply(e)` for each event. `apply` must be deterministic and must never recompute a
    plan: a plan event carries its computed upgrades.
-5. Every 500 events, `store.snapshot(state.to_dict())` (atomic: tmp file, fsync, rename,
-   fsync dir; then truncate the journal). A torn last journal line is ignored on load.
+5. Every 500 events, `store.snapshot(state.to_dict())`. Snapshot and journal are tied by a
+   **generation** number so recovery never replays events onto the wrong base:
+   - `snapshot.json` holds `{"generation": g, "state": ...}`; its events go to `journal-<g>.log`.
+   - `snapshot(...)`: write `snapshot.json.tmp` with generation `g+1`, fsync, rename over
+     `snapshot.json`, fsync the directory (this rename is the commit point), then append to
+     `journal-<g+1>.log` from now on and delete older journals (best effort).
+   - `load()`: read `snapshot.json` (generation `g`, or empty state with `g = 0` when absent),
+     replay only `journal-<g>.log`, ignore every other journal. A torn last line is ignored.
+   A crash before the rename keeps the old snapshot and its journal; after it, the new
+   snapshot with an empty journal. Reset and import go through the same `snapshot(...)`, so
+   pre-reset/pre-import events can never be replayed onto the replacement state.
 
 Event shape (FORGE defines the `type`s; NOVA's store treats events as opaque dicts):
 
