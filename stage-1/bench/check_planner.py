@@ -161,6 +161,34 @@ def check_rule_four_fills_a_harmful_upgrade() -> None:
         fail(problem(state, 0, 2, two))
 
 
+def check_huge_day() -> None:
+    state = State()
+    state.deployments["d1"] = {
+        "deployment_id": "d1", "team_id": "t1", "criticality": 4,
+        "windows": [1], "packages": {"pkg": "1.0.0"}, "last_scan_day": 0,
+    }
+    state.releases["pkg"] = ["1.0.0", "2.0.0"]
+    state.advisories["A1"] = advisory(
+        "A1", "pkg", [{"introduced": "1.0.0", "fixed": "2.0.0"}], 80,
+        likelihood=100, published=0,
+    )
+    state.advisories_by_package["pkg"] = ["A1"]
+    state.exposures[("d1", "A1")] = exposure("d1", "A1", "pkg", 0, 30)
+    expected = [{"deployment_id": "d1", "package": "pkg", "version": "2.0.0"}]
+    if plan(state, 1, 1) != expected:
+        fail(f"day 1 did not take the only upgrade: {plan(state, 1, 1)}")
+    number = 10**400
+    day = number + (1 - number) % 7
+    try:
+        upgrades = plan(state, day, 1)
+    except OverflowError as exc:
+        fail(f"a large valid day overflowed: {exc}")
+    if upgrades != expected:
+        fail(f"a large day on the same weekday dropped the upgrade: {upgrades}")
+    if problem(state, day, 1, upgrades):
+        fail(problem(state, day, 1, upgrades))
+
+
 def check_volume() -> None:
     state = State()
     versions = [f"1.{index}.0" for index in range(2901)]
@@ -212,6 +240,7 @@ def main() -> None:
     check_version_choice()
     check_does_not_open_a_worse_advisory()
     check_rule_four_fills_a_harmful_upgrade()
+    check_huge_day()
     check_volume()
     print("planner checks passed")
 

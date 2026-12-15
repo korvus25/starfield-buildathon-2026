@@ -68,9 +68,13 @@ def start(name: str, baseline: bool) -> tuple[str, str]:
         "run", "-d", "--name", name, "--cpus", "2", "--memory", "3g",
         *env, "-p", "127.0.0.1::8080", IMAGE,
     )
-    port = docker("port", name, "8080/tcp")
-    url = "http://" + port
-    wait_healthy(url, name)
+    try:
+        port = docker("port", name, "8080/tcp")
+        url = "http://" + port
+        wait_healthy(url, name)
+    except Exception:
+        stop([name])
+        raise
     return name, url
 
 

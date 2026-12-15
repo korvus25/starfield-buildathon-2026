@@ -111,6 +111,34 @@ def check_new_journal_fsyncs_directory(directory: str) -> None:
         fail(f"journal create check did not recover: {state!r} {events!r}")
 
 
+def check_dir_fsync_after_reload(directory: str) -> None:
+    store = Store(directory)
+    store.load()
+    store.append({"n": 1})
+    reloaded = Store(directory)
+    reloaded.load()
+    directory = os.path.abspath(directory)
+    dir_id = (os.stat(directory).st_dev, os.stat(directory).st_ino)
+    saw_dir = []
+    real = os.fsync
+
+    def wrapped(fd):
+        st = os.fstat(fd)
+        saw_dir.append((st.st_dev, st.st_ino) == dir_id)
+        return real(fd)
+
+    os.fsync = wrapped
+    try:
+        reloaded.append({"n": 2})
+        if True not in saw_dir:
+            fail("the first append after load skipped the directory fsync")
+    finally:
+        os.fsync = real
+    _state, events = Store(directory).load()
+    if [item["n"] for item in events] != [1, 2]:
+        fail(f"reload append did not persist: {events!r}")
+
+
 def check_export(directory: str) -> None:
     store = Store(directory)
     body = {"b": 1, "a": {"z": [1, 2]}}
@@ -192,6 +220,7 @@ def main() -> None:
         check_torn_tail(os.path.join(root, "torn"))
         check_torn_file(os.path.join(root, "torn-file"))
         check_new_journal_fsyncs_directory(os.path.join(root, "create"))
+        check_dir_fsync_after_reload(os.path.join(root, "reload"))
         check_export(os.path.join(root, "export"))
         check_sigkill(os.path.join(root, "kill"))
     print("store checks passed")

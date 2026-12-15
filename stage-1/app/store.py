@@ -49,6 +49,7 @@ class Store:
         self._lock = threading.Lock()
         self._generation = 0
         self._ready = False
+        self._journal_dir_synced = False
 
     def load(self):
         """Return `(state, events)`. `state` is None when no snapshot exists."""
@@ -70,8 +71,9 @@ class Store:
                 os.fsync(fd)
             finally:
                 os.close(fd)
-            if created:
+            if created or not self._journal_dir_synced:
                 _fsync_dir(self.data_dir)
+                self._journal_dir_synced = True
 
     def snapshot(self, state_dict: dict) -> None:
         """Commit `state_dict` as generation g+1, then journal only after it."""
@@ -91,6 +93,7 @@ class Store:
             os.replace(tmp, os.path.join(self.data_dir, _SNAPSHOT))
             _fsync_dir(self.data_dir)
             self._generation = generation
+            self._journal_dir_synced = False
             self._drop_old_journals(generation)
 
     def encode_export(self, state_dict: dict) -> dict:
@@ -127,6 +130,7 @@ class Store:
         if not os.path.isfile(path):
             self._generation = 0
             self._repair_journal(0)
+            self._journal_dir_synced = False
             self._ready = True
             return None, self._events(0)
         with open(path, "rb") as handle:
@@ -142,6 +146,7 @@ class Store:
             raise ValueError("snapshot generation is not a valid number")
         self._generation = generation
         self._repair_journal(generation)
+        self._journal_dir_synced = False
         self._ready = True
         return wrapper["state"], self._events(generation)
 

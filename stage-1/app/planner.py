@@ -294,6 +294,9 @@ def _exploit_series(advisory, day: int) -> list[float]:
         age = moment - published
         if age <= 0:
             return 0.0
+        # exp(-age/10) is already 0 here, and a larger age overflows float.
+        if age >= 8000:
+            return 1.0
         return 1.0 - math.exp(-age / 10.0)
 
     survived = 1.0 - chance * cdf(day)
