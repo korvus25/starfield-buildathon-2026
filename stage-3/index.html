@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shared counter</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: clamp(1rem, 5vw, 2.5rem);
+      background: #f3f1fa;
+      color: #24203b;
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+
+    main {
+      width: min(100%, 28rem);
+      padding: clamp(1.25rem, 6vw, 2.5rem);
+      border: 1px solid #ded9ee;
+      border-radius: 1.5rem;
+      background: #fff;
+      box-shadow: 0 1rem 3rem #30235114;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.65rem, 6vw, 2.25rem);
+      letter-spacing: -0.035em;
+      line-height: 1.15;
+    }
+
+    .description {
+      margin: 0.5rem 0 1.5rem;
+      color: #544d6d;
+    }
+
+    .display {
+      margin-bottom: 1rem;
+      padding: 1.25rem 0.5rem;
+      border-radius: 1rem;
+      background: #ede8fc;
+      text-align: center;
+    }
+
+    .display span {
+      color: #544d6d;
+      font-size: 0.875rem;
+    }
+
+    output {
+      display: block;
+      min-height: 1.15em;
+      margin-top: 0.25rem;
+      font-size: clamp(2.5rem, 11vw, 4.5rem);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+      overflow-wrap: anywhere;
+    }
+
+    button {
+      width: 100%;
+      min-height: 3rem;
+      padding: 0.625rem 1rem;
+      border: 0;
+      border-radius: 0.75rem;
+      background: #5238a4;
+      color: #fff;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 650;
+    }
+
+    button:enabled:hover {
+      background: #402980;
+    }
+
+    button:focus-visible {
+      outline: 3px solid #5238a4;
+      outline-offset: 3px;
+    }
+
+    button:disabled {
+      background: #ded8ee;
+      color: #544d6d;
+      cursor: default;
+    }
+
+    #status {
+      min-height: 1.5em;
+      margin: 0.75rem 0 0;
+      color: #544d6d;
+      font-size: 0.875rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Shared counter</h1>
+    <p class="description">Everyone who opens this page shares the same count.</p>
+    <div class="display">
+      <span id="counter-label">Current value</span>
+      <output id="counter" data-testid="counter-value" aria-labelledby="counter-label"></output>
+    </div>
+    <button id="increment" data-testid="increment-button" type="button" disabled>Add 1</button>
+    <p id="status" role="status">Loading the count…</p>
+    <noscript>Enable JavaScript to use the counter.</noscript>
+  </main>
+  <script>
+    const counter = document.getElementById("counter");
+    const increment = document.getElementById("increment");
+    const statusMessage = document.getElementById("status");
+
+    async function requestValue(url, method) {
+      const response = await fetch(url, { method, cache: "no-store" });
+      if (!response.ok) {
+        throw new Error(`Counter request failed (${response.status})`);
+      }
+
+      const { value } = await response.json();
+      if (!Number.isInteger(value)) {
+        throw new Error("Counter response did not contain an integer");
+      }
+      return value;
+    }
+
+    async function loadCounter() {
+      try {
+        counter.textContent = await requestValue("/counter", "GET");
+        statusMessage.textContent = "";
+        increment.disabled = false;
+      } catch {
+        statusMessage.textContent = "Couldn’t load the count. Reload to try again.";
+      }
+    }
+
+    increment.addEventListener("click", async () => {
+      increment.disabled = true;
+      statusMessage.textContent = "Updating the count…";
+      try {
+        counter.textContent = await requestValue("/counter/increment", "POST");
+        statusMessage.textContent = "";
+      } catch {
+        statusMessage.textContent = "Couldn’t confirm the update. Reload to check the count.";
+      } finally {
+        increment.disabled = false;
+      }
+    });
+
+    loadCounter();
+  </script>
+</body>
+</html>
