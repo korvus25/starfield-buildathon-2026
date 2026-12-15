@@ -115,8 +115,6 @@ def check_dir_fsync_after_reload(directory: str) -> None:
     store = Store(directory)
     store.load()
     store.append({"n": 1})
-    reloaded = Store(directory)
-    reloaded.load()
     directory = os.path.abspath(directory)
     dir_id = (os.stat(directory).st_dev, os.stat(directory).st_ino)
     saw_dir = []
@@ -129,9 +127,15 @@ def check_dir_fsync_after_reload(directory: str) -> None:
 
     os.fsync = wrapped
     try:
-        reloaded.append({"n": 2})
+        reloaded = Store(directory)
+        reloaded.load()
         if True not in saw_dir:
-            fail("the first append after load skipped the directory fsync")
+            fail("load left an existing journal directory unsynced")
+        saw_dir.clear()
+        reloaded.load()
+        if True not in saw_dir:
+            fail("a second load skipped the directory fsync")
+        reloaded.append({"n": 2})
     finally:
         os.fsync = real
     _state, events = Store(directory).load()

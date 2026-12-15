@@ -130,7 +130,7 @@ class Store:
         if not os.path.isfile(path):
             self._generation = 0
             self._repair_journal(0)
-            self._journal_dir_synced = False
+            self._sync_existing_journal_dir(0)
             self._ready = True
             return None, self._events(0)
         with open(path, "rb") as handle:
@@ -146,9 +146,17 @@ class Store:
             raise ValueError("snapshot generation is not a valid number")
         self._generation = generation
         self._repair_journal(generation)
-        self._journal_dir_synced = False
+        self._sync_existing_journal_dir(generation)
         self._ready = True
         return wrapper["state"], self._events(generation)
+
+    def _sync_existing_journal_dir(self, generation: int) -> None:
+        """Make a journal that is already visible durable before the next append."""
+        if not os.path.isfile(self._journal(generation)):
+            self._journal_dir_synced = False
+            return
+        _fsync_dir(self.data_dir)
+        self._journal_dir_synced = True
 
     def _repair_journal(self, generation: int) -> None:
         """Drop a torn final record and fsync that truncation before any new append."""
