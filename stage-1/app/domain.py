@@ -82,27 +82,23 @@ def _digest_ok(value) -> bool:
 
 
 def _response_text(value) -> str:
-    """Keep compact JSON, or serialize a legacy response object."""
-    if isinstance(value, str):
-        try:
-            parsed = json.loads(value)
-        except json.JSONDecodeError:
-            parsed = None
-        if not isinstance(parsed, dict):
-            raise ValueError("an idempotency response is not an object")
-        return value
-    if isinstance(value, dict):
-        return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
-    raise ValueError("an idempotency response is not an object")
+    """The remembered response is compact JSON for an object."""
+    if not isinstance(value, str):
+        raise ValueError("an idempotency response is not text")
+    try:
+        parsed = json.loads(value)
+    except json.JSONDecodeError:
+        parsed = None
+    if not isinstance(parsed, dict):
+        raise ValueError("an idempotency response is not an object")
+    return value
 
 
 def _stored_body(value) -> dict:
-    """Keep a digest. A legacy record still holds the request, so hash it."""
-    if _digest_ok(value):
-        return {"sha256": value["sha256"]}
-    if isinstance(value, dict):
-        return body_digest(value)
-    raise ValueError("an idempotency body is not a request or a digest")
+    """Only the digest is stored. The request body itself is not a record."""
+    if not _digest_ok(value):
+        raise ValueError("an idempotency body is not a digest")
+    return {"sha256": value["sha256"]}
 
 
 def _normalize_idem(row: dict) -> dict:
