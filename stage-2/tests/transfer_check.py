@@ -10,7 +10,7 @@ from local_service import managed_service
 from test_conformance import CLIENT, TOKENS, http, release
 
 
-class Stage1Transfer(unittest.TestCase):
+class Stage2Transfer(unittest.TestCase):
     def setUp(self):
         self.base = os.environ.get("BASE_URL", "").rstrip("/")
         if not self.base:
@@ -34,12 +34,14 @@ class Stage1Transfer(unittest.TestCase):
             "teams": teams, "deployments": deployments,
             **{f"{role}_token": TOKENS[role] for role in ("feed", "scanner", "ops")},
         }
-        packages = [f"p{i:02}" for i in range(30)]
+        ecosystems = ("crane", "heron", "plain", "wren")
+        packages = [(ecosystems[i % len(ecosystems)], f"p{i:02}") for i in range(30)]
         versions = ("1.0.0", "2.0.0")
 
         def scan(day):
             return {"day": day, "packages": [
-                {"package": package, "version": versions[day % 2]} for package in packages
+                {"ecosystem": ecosystem, "package": package, "version": versions[day % 2]}
+                for ecosystem, package in packages
             ]}
 
         def location(day, index):
@@ -47,9 +49,10 @@ class Stage1Transfer(unittest.TestCase):
             return f"/deployments/{deployment_id}/scans", f"scan-{day}-{deployment_id}"
 
         self.request("/_test/reset", 204, body=reset)
-        for package in packages:
+        for ecosystem, package in packages:
             for version in versions:
-                self.request("/releases", 201, caller="feed", body=release(version, package=package),
+                self.request("/releases", 201, caller="feed",
+                             body={**release(version, package=package), "ecosystem": ecosystem},
                              key=f"release-{package}-{version}")
 
         samples = {(0, 0), (89, 149), (179, 299)}
@@ -99,7 +102,8 @@ class Stage1Transfer(unittest.TestCase):
         changed = self.request(path, 409, caller="scanner", body=scan(1), key=key)
         self.assertEqual(changed["error"]["code"], "idempotency_key_reuse")
         latest = self.request("/deployments/d-000", 200, caller="ops")["deployment"]
-        self.assertEqual((latest["last_scan_day"], latest["packages"]), (179, scan(179)["packages"]))
+        expected = sorted(scan(179)["packages"], key=lambda p: (p["ecosystem"], p["package"]))
+        self.assertEqual((latest["last_scan_day"], latest["packages"]), (179, expected))
 
         with self.subTest(transfer="export"):
             self.assertLess(export_time, 1, "full-quarter export exceeded 1 s")

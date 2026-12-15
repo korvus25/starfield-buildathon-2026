@@ -1,4 +1,4 @@
-"""Independent Stage 1 acceptance tests; HTTP only, no application imports."""
+"""Inherited HTTP requirements on Stage 2, using the default plain ecosystem."""
 
 import atexit
 import concurrent.futures
@@ -16,7 +16,7 @@ import httpx
 BASE_URL = os.environ.get("BASE_URL", "").rstrip("/")
 CLIENT = httpx.Client(timeout=1, trust_env=False)
 atexit.register(CLIENT.close)
-TOKENS = {role: f"stage1-test-{role}" for role in ("feed", "scanner", "ops", "one", "two")}
+TOKENS = {role: f"stage2-test-{role}" for role in ("feed", "scanner", "ops", "one", "two")}
 RESET = {
     "teams": [{"team_id": team, "token": TOKENS[team]} for team in ("one", "two")],
     "deployments": [
@@ -28,7 +28,8 @@ RESET = {
 }
 
 
-def http(path, *, body=None, raw=None, caller=None, token=None, key=None, base=None):
+def http(path, *, body=None, raw=None, caller=None, token=None, key=None, base=None,
+         parse_json=True):
     headers = {}
     if caller is not None:
         token = TOKENS[caller]
@@ -42,6 +43,8 @@ def http(path, *, body=None, raw=None, caller=None, token=None, key=None, base=N
     timeout = 10 if path in ("/_test/reset", "/_test/import") else 1
     response = CLIENT.request("POST" if data is not None else "GET", (base or BASE_URL) + path,
                               content=data, headers=headers, timeout=timeout)
+    if not parse_json:
+        return response.status_code, response.content
     return response.status_code, response.json() if response.content and path != "/health" else None
 
 
@@ -64,7 +67,11 @@ def scan(day, **packages):
     ]}
 
 
-class Stage1Conformance(unittest.TestCase):
+def plain(record):
+    return {**record, "ecosystem": "plain"}
+
+
+class Stage2PlainConformance(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         global BASE_URL
@@ -271,18 +278,19 @@ class Stage1Conformance(unittest.TestCase):
         accepted = self.success("/advisories", 201, caller="feed", body=body)
         self.assertEqual(accepted["advisory"], {
             **{name: value for name, value in body.items() if name != "day"},
-            "published_day": 2, "exploited_day": None,
+            "ecosystem": "plain", "published_day": 2, "exploited_day": None,
         })
         opened = {
             "deployment_id": "d:1", "advisory_id": "A", "package": "widget", "version": "1.9.0",
-            "opened_day": 2, "fix_by": 9, "exploited": False, "overdue": False,
+            "ecosystem": "plain", "opened_day": 2, "fix_by": 9, "exploited": False,
+            "overdue": False,
         }
         self.assertEqual(self.exposures(), [opened])
         self.post_scan("d:1", 3, widget="1.11.0")
         change = {"day": 9, "criticality": 5, "windows": [1, 4]}
         changed = self.success("/deployments/d:1/changes", 200, caller="ops", body=change)
         self.assertEqual(changed["deployment"]["packages"], [
-            {"package": "widget", "version": "1.11.0"},
+            plain({"package": "widget", "version": "1.11.0"}),
         ])
         self.assertEqual(changed["deployment"]["last_scan_day"], 3)
         self.assertEqual(changed["deployment"]["criticality"], 5)
@@ -328,7 +336,8 @@ class Stage1Conformance(unittest.TestCase):
             self.success("/advisories", 201, caller="feed", body=advisory(aid))
         for deployment in ("d.2", "d:1", "d-3"):
             result = self.post_scan(deployment, 0, widget="1.9.0", aaa="1.0.0")
-            self.assertEqual([p["package"] for p in result["packages"]], ["aaa", "widget"])
+            self.assertEqual([(p["ecosystem"], p["package"]) for p in result["packages"]],
+                             [("plain", "aaa"), ("plain", "widget")])
         expected = [(d, a) for d in ("d-3", "d.2", "d:1") for a in ("A", "Z", "a")]
         for caller, visible in (("ops", expected), ("one", expected[3:]), ("two", expected[:3])):
             cursor = None
@@ -356,7 +365,7 @@ class Stage1Conformance(unittest.TestCase):
     def test_retries_survive_rotation_and_refusals_do_not_advance_day(self):
         old = release("1.9.0", 1)
         first = http("/releases", body=old, caller="feed", key="original")
-        self.assertEqual(first, (201, {"release": old}))
+        self.assertEqual(first, (201, {"release": plain(old)}))
         unknown = scan(2, widget="1.10.0")
         refusal = http("/deployments/d.2/scans", body=unknown, caller="scanner", key="missing")
         self.assertEqual(refusal[0], 409)
@@ -439,7 +448,8 @@ class Stage1Conformance(unittest.TestCase):
         seen = {}
         allowed = {"widget": {"1.10.0", "2.0.0"}, "addon": {"1.1.0"}, "pinned": {"2.0.0"}}
         for item in plan["upgrades"]:
-            self.assertEqual(set(item), {"deployment_id", "package", "version"})
+            self.assertEqual(set(item), {"deployment_id", "ecosystem", "package", "version"})
+            self.assertEqual(item["ecosystem"], "plain")
             dep, pkg, ver = (item[name] for name in ("deployment_id", "package", "version"))
             self.assertIn(dep, {"d.2", "d:1"})
             self.assertIn(pkg, allowed)
@@ -468,7 +478,7 @@ class Stage1Conformance(unittest.TestCase):
                 day += (-day) % 7  # The scanned deployment has a weekday-0 window.
                 request = {"day": day, "slots": 1}
                 expected = {"plan": {**request, "upgrades": [
-                    {"deployment_id": "d.2", "package": "widget", "version": "1.10.0"},
+                    plain({"deployment_id": "d.2", "package": "widget", "version": "1.10.0"}),
                 ]}}
                 self.assertEqual(self.success("/plans", 201, caller="ops", body=request), expected)
                 self.assertEqual(self.success("/summary", 200, caller="ops"), {
@@ -490,7 +500,7 @@ class Stage1Conformance(unittest.TestCase):
             return http("/releases", body=body, caller="feed", key="one-release")
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=50) as pool:
-            self.assertEqual(list(pool.map(replay, range(50))), [(201, {"release": body})] * 50)
+            self.assertEqual(list(pool.map(replay, range(50))), [(201, {"release": plain(body)})] * 50)
 
         def duplicate(i):
             return http("/releases", body=release("1.10.0", 2), caller="feed", key=f"race-{i}")

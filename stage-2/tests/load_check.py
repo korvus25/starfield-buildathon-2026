@@ -1,4 +1,4 @@
-"""Optional concentrated load case at Stage 1's documented data limits."""
+"""Concentrated Stage 2 load case at the inherited data limits."""
 
 import os
 import time
@@ -8,7 +8,7 @@ from local_service import managed_service
 from test_conformance import TOKENS, advisory, http, release
 
 
-class Stage1Load(unittest.TestCase):
+class Stage2Load(unittest.TestCase):
     def setUp(self):
         self.base = os.environ.get("BASE_URL", "").rstrip("/")
         if not self.base:
@@ -24,7 +24,7 @@ class Stage1Load(unittest.TestCase):
             for i in range(300)
         ]
         packages = [f"pkg-{i:02}" for i in range(99)]
-        running = [{"package": "widget", "version": "1.0.0"}] + [
+        running = [{"ecosystem": "wren", "package": "widget", "version": "1.0.0"}] + [
             {"package": pkg, "version": "1.0.0"} for pkg in packages[:29]
         ]
         # 2,901 releases for widget and 99 support packages, exactly 3,000 releases total.
@@ -46,7 +46,8 @@ class Stage1Load(unittest.TestCase):
             **{f"{r}_token": TOKENS[r] for r in ("feed", "scanner", "ops")},
         })
         for i, ver in enumerate(versions):
-            request("/releases", 201, caller="feed", body=release(ver), key=f"load-main-{i}")
+            request("/releases", 201, caller="feed",
+                    body={**release(ver), "ecosystem": "wren"}, key=f"load-main-{i}")
         for pkg in packages:
             request("/releases", 201, caller="feed", body=release("1.0.0", package=pkg),
                     key=f"load-pkg-{pkg}")
@@ -62,21 +63,24 @@ class Stage1Load(unittest.TestCase):
                 {"introduced": "1.0.0", "fixed": fixed},
             ]
             request("/advisories", 201, caller="feed",
-                    body=advisory(f"A-{i:03}", ranges=ranges), key=f"load-advisory-{i}")
+                    body={**advisory(f"A-{i:03}", ranges=ranges), "ecosystem": "wren"},
+                    key=f"load-advisory-{i}")
 
         summary = request("/summary", 200, caller="ops", measure="summary")
         self.assertEqual(summary, {"day": 0, "open_exposures": 180000, "overdue": 0,
                                    "exploited_open": 0, "risk": 81_000_000})
-        page = request("/exposures?after=d-000%2FA-099&limit=500", 200, caller="ops",
+        page = request("/exposures?after=d-000%2FA-099&limit=500&ecosystem=wren", 200, caller="ops",
                        measure="exposure page")
         self.assertEqual([e["advisory_id"] for e in page["exposures"]],
                          [f"A-{i:03}" for i in range(100, 600)])
         self.assertIs(page["has_more"], True)
-        plan = request("/plans", 201, caller="ops", measure="plan", body={"day": 0, "slots": 1000},
+        # One legal target group; while a slot remains every eligible member must be included.
+        plan = request("/plans", 201, caller="ops", measure="plan", body={"day": 0, "slots": 2},
                        key="load-plan")["plan"]
         upgrades = plan["upgrades"]
         self.assertEqual(len(upgrades), 300)
-        self.assertEqual({(u["deployment_id"], u["package"], u["version"]) for u in upgrades},
-                         {(d["deployment_id"], "widget", fixed) for d in deployments})
+        self.assertEqual({(u["deployment_id"], u["ecosystem"], u["package"]) for u in upgrades},
+                         {(d["deployment_id"], "wren", "widget") for d in deployments})
+        self.assertTrue(all(u["version"].split("+", 1)[0] == fixed for u in upgrades))
         print("\nConcentrated load latencies: " +
               ", ".join(f"{name}={seconds:.3f}s" for name, seconds in samples.items()), flush=True)
