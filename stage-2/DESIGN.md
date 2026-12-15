@@ -86,3 +86,8 @@ The page is self-contained (inline CSS/JS, no other host) and renders client-sid
 `GET /summary` and `GET /exposures?limit=50[&ecosystem=…]` with
 `Authorization: Bearer <ops token>`. A 401/403 shows `dashboard-error` and hides every
 `summary-*` and `exposure-*` element. Required `data-testid`s are in the spec table.
+
+Days are unbounded integers (stage 1), so the page parses responses losslessly from
+`res.text()` and shows integer fields as the server wrote them; never `res.json()` or
+`Number()`. A response to an earlier request is ignored. Cells are filled with
+`textContent`, never `innerHTML`.
