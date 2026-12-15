@@ -5,6 +5,7 @@ import concurrent.futures
 import copy
 import json
 import os
+import sys
 import threading
 import unittest
 import urllib.parse
@@ -458,18 +459,27 @@ class Stage1Conformance(unittest.TestCase):
         self.releases("1.9.0", "1.10.0")
         self.post_scan("d.2", 0, widget="1.9.0")
         self.success("/advisories", 201, caller="feed", body=advisory())
-        day = 10**400
-        day += (-day) % 7  # The scanned deployment has a weekday-0 window.
-        request = {"day": day, "slots": 1}
-        expected = {"plan": {**request, "upgrades": [
-            {"deployment_id": "d.2", "package": "widget", "version": "1.10.0"},
-        ]}}
-        self.assertEqual(self.success("/plans", 201, caller="ops", body=request), expected)
-        self.assertEqual(self.success("/summary", 200, caller="ops"), {
-            "day": day, "open_exposures": 1, "overdue": 1, "exploited_open": 0, "risk": 900,
-        })
-        self.error("/plans", 409, "stale_time", caller="ops", body={"day": day - 1, "slots": 1},
-                   key="large-day-stale")
+        # Only the test client process is configured here; the service is separate.
+        self.addCleanup(sys.set_int_max_str_digits, sys.get_int_max_str_digits())
+        sys.set_int_max_str_digits(0)
+        for exponent in (400, 4400):
+            with self.subTest(digits=exponent + 1):
+                day = 10**exponent
+                day += (-day) % 7  # The scanned deployment has a weekday-0 window.
+                request = {"day": day, "slots": 1}
+                expected = {"plan": {**request, "upgrades": [
+                    {"deployment_id": "d.2", "package": "widget", "version": "1.10.0"},
+                ]}}
+                self.assertEqual(self.success("/plans", 201, caller="ops", body=request), expected)
+                self.assertEqual(self.success("/summary", 200, caller="ops"), {
+                    "day": day, "open_exposures": 1, "overdue": 1, "exploited_open": 0, "risk": 900,
+                })
+                self.error("/plans", 409, "stale_time", caller="ops",
+                           body={"day": day - 1, "slots": 1}, key=f"large-day-stale-{exponent}")
+        saved = self.success("/_test/export", 200)
+        self.assertEqual(http("/_test/reset", body=RESET), (204, None))
+        self.assertEqual(http("/_test/import", body=saved), (204, None))
+        self.assertEqual(self.success("/summary", 200, caller="ops")["day"], day)
 
     def test_concurrent_retries_and_same_day_publication(self):
         body = release("1.9.0", 2)
