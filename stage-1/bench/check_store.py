@@ -1,6 +1,7 @@
 """Kill and recovery checks for the durable store. Run from stage-1/."""
 from __future__ import annotations
 
+import json
 import os
 import signal
 import subprocess
@@ -45,17 +46,20 @@ def check_torn_tail(directory: str) -> None:
     store.append({"n": 1})
     path = os.path.join(directory, "journal-0.log")
     with open(path, "ab") as journal:
-        journal.write(b'{"n": 2')
+        journal.write(b'{"n":2,"tor')
     reloaded = Store(directory)
     _state, events = reloaded.load()
     if events != [{"n": 1}]:
         fail(f"torn tail was applied: {events!r}")
     with open(path, "rb") as journal:
         raw = journal.read()
-    if b'{"n": 2' in raw or not raw.endswith(b"\n"):
+    if b'{"n":2,"tor' in raw or not raw.endswith(b"\n"):
         fail(f"torn suffix was left on disk: {raw!r}")
     reloaded.append({"n": 3})
-    _state, events = Store(directory).load()
+    try:
+        _state, events = Store(directory).load()
+    except json.JSONDecodeError as exc:
+        fail(f"load after the next append raised {exc}")
     if events != [{"n": 1}, {"n": 3}]:
         fail(f"the next append joined the torn tail: {events!r}")
 
@@ -73,6 +77,38 @@ def check_torn_file(directory: str) -> None:
     _state, events = Store(directory).load()
     if events != [{"n": 1}]:
         fail(f"append after a fully torn journal was lost: {events!r}")
+
+
+def check_new_journal_fsyncs_directory(directory: str) -> None:
+    os.makedirs(directory)
+    directory = os.path.abspath(directory)
+    dir_id = (os.stat(directory).st_dev, os.stat(directory).st_ino)
+    saw_dir = []
+    real = os.fsync
+
+    def wrapped(fd):
+        st = os.fstat(fd)
+        saw_dir.append((st.st_dev, st.st_ino) == dir_id)
+        return real(fd)
+
+    os.fsync = wrapped
+    try:
+        store = Store(directory)
+        store.load()
+        saw_dir.clear()
+        store.append({"n": 1})
+        if True not in saw_dir:
+            fail("the first event of generation 0 did not fsync data_dir")
+        store.snapshot({"kept": True})
+        saw_dir.clear()
+        store.append({"n": 3})
+        if True not in saw_dir:
+            fail("the first event of the next generation did not fsync data_dir")
+    finally:
+        os.fsync = real
+    state, events = Store(directory).load()
+    if state != {"kept": True} or events != [{"n": 3}]:
+        fail(f"journal create check did not recover: {state!r} {events!r}")
 
 
 def check_export(directory: str) -> None:
@@ -155,6 +191,7 @@ def main() -> None:
         check_round_trip(os.path.join(root, "round"))
         check_torn_tail(os.path.join(root, "torn"))
         check_torn_file(os.path.join(root, "torn-file"))
+        check_new_journal_fsyncs_directory(os.path.join(root, "create"))
         check_export(os.path.join(root, "export"))
         check_sigkill(os.path.join(root, "kill"))
     print("store checks passed")
