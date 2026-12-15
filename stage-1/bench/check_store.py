@@ -46,9 +46,33 @@ def check_torn_tail(directory: str) -> None:
     path = os.path.join(directory, "journal-0.log")
     with open(path, "ab") as journal:
         journal.write(b'{"n": 2')
-    _state, events = Store(directory).load()
+    reloaded = Store(directory)
+    _state, events = reloaded.load()
     if events != [{"n": 1}]:
         fail(f"torn tail was applied: {events!r}")
+    with open(path, "rb") as journal:
+        raw = journal.read()
+    if b'{"n": 2' in raw or not raw.endswith(b"\n"):
+        fail(f"torn suffix was left on disk: {raw!r}")
+    reloaded.append({"n": 3})
+    _state, events = Store(directory).load()
+    if events != [{"n": 1}, {"n": 3}]:
+        fail(f"the next append joined the torn tail: {events!r}")
+
+
+def check_torn_file(directory: str) -> None:
+    os.makedirs(directory)
+    path = os.path.join(directory, "journal-0.log")
+    with open(path, "wb") as journal:
+        journal.write(b'{"n":')
+    store = Store(directory)
+    state, events = store.load()
+    if state is not None or events:
+        fail(f"a fully torn journal was applied: {state!r} {events!r}")
+    store.append({"n": 1})
+    _state, events = Store(directory).load()
+    if events != [{"n": 1}]:
+        fail(f"append after a fully torn journal was lost: {events!r}")
 
 
 def check_export(directory: str) -> None:
@@ -130,6 +154,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="store-check-") as root:
         check_round_trip(os.path.join(root, "round"))
         check_torn_tail(os.path.join(root, "torn"))
+        check_torn_file(os.path.join(root, "torn-file"))
         check_export(os.path.join(root, "export"))
         check_sigkill(os.path.join(root, "kill"))
     print("store checks passed")

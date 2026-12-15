@@ -62,13 +62,16 @@ class Store:
         line = _canonical(event) + b"\n"
         with self._lock:
             self._ensure()
-            fd = os.open(self._journal(self._generation),
-                         os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+            path = self._journal(self._generation)
+            created = not os.path.exists(path)
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
             try:
                 _write_all(fd, line)
                 os.fsync(fd)
             finally:
                 os.close(fd)
+            if created:
+                _fsync_dir(self.data_dir)
 
     def snapshot(self, state_dict: dict) -> None:
         """Commit `state_dict` as generation g+1, then journal only after it."""
@@ -123,6 +126,7 @@ class Store:
         path = os.path.join(self.data_dir, _SNAPSHOT)
         if not os.path.isfile(path):
             self._generation = 0
+            self._repair_journal(0)
             self._ready = True
             return None, self._events(0)
         with open(path, "rb") as handle:
@@ -137,8 +141,27 @@ class Store:
         if not isinstance(generation, int) or isinstance(generation, bool) or generation < 0:
             raise ValueError("snapshot generation is not a valid number")
         self._generation = generation
+        self._repair_journal(generation)
         self._ready = True
         return wrapper["state"], self._events(generation)
+
+    def _repair_journal(self, generation: int) -> None:
+        """Drop a torn final record and fsync that truncation before any new append."""
+        path = self._journal(generation)
+        if not os.path.isfile(path):
+            return
+        with open(path, "rb") as handle:
+            raw = handle.read()
+        if not raw or raw.endswith(b"\n"):
+            return
+        head, separator, _tail = raw.rpartition(b"\n")
+        keep = head + separator if separator else b""
+        fd = os.open(path, os.O_WRONLY)
+        try:
+            os.ftruncate(fd, len(keep))
+            os.fsync(fd)
+        finally:
+            os.close(fd)
 
     def _events(self, generation: int) -> list:
         path = self._journal(generation)
