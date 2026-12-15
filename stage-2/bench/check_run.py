@@ -1,4 +1,4 @@
-"""Startup rollback for the loss benchmark. Run from stage-1/."""
+"""Startup rollback for the loss benchmark. Run from stage-2/."""
 from __future__ import annotations
 
 import importlib.util
@@ -12,10 +12,10 @@ def fail(message: str) -> None:
 
 
 def load_run():
-    for name in ("held", "world_1"):
+    for name in ("held", "world_2"):
         sys.modules[name] = types.ModuleType(name)
     held = sys.modules["held"]
-    world = sys.modules["world_1"]
+    world = sys.modules["world_2"]
     held.quarter_score = lambda *args, **kwargs: None
     world.Http = object
     world.World = object

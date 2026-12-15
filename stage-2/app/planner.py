@@ -1,7 +1,11 @@
 """Daily upgrade planner.
 
-`baseline_plan` is the spec §14 starting policy. `plan` is ours unless
+`baseline_plan` is the stage 2 starting policy. `plan` is ours unless
 `PLANNER=baseline`, which the loss benchmark uses.
+
+Slots: each plain upgrade takes one. Upgrades of one wren, heron, or crane
+package to the same version take one together. Frozen deployments and yanked
+releases are never targets.
 """
 from __future__ import annotations
 
@@ -13,6 +17,7 @@ from app.versions import key as version_key
 
 HORIZON = 21
 TAIL = 0.35
+GROUPED = ("wren", "heron", "crane")
 
 
 def plan(state, day: int, slots: int) -> list[dict]:
@@ -23,7 +28,10 @@ def plan(state, day: int, slots: int) -> list[dict]:
 
 
 def baseline_plan(state, day: int, slots: int) -> list[dict]:
-    """Spec §14: highest today's weight, then the oldest release that clears that advisory."""
+    """Stage 2 starting policy: heaviest exposure today, then the oldest release that
+    closes it without taking more than `slots` slots. The walk continues to the end,
+    so a later exposure can join a version an earlier one already spent a slot on.
+    """
     if slots <= 0:
         return []
     weekday = day % 7
@@ -34,109 +42,232 @@ def baseline_plan(state, day: int, slots: int) -> list[dict]:
         deployment = state.deployments.get(deployment_id)
         if deployment is None or weekday not in deployment["windows"]:
             continue
-        package = exposure["package"]
-        current = deployment["packages"].get(package)
+        if state.frozen(deployment_id, day):
+            continue
+        ecosystem, package = _package_of(exposure)
+        current = deployment["packages"].get((ecosystem, package))
         if current is None:
             continue
         advisory = state.advisories.get(exposure["advisory_id"])
         if advisory is None:
             continue
-        table = tables.get(package)
-        if table is None:
-            table = _table(state, package)
-            tables[package] = table
+        table = _cached_table(tables, state, ecosystem, package)
         if table is None:
             continue
-        target = _oldest_outside(table, version_key(current), advisory["advisory_id"])
-        if target is None:
+        closers = _closers(table, version_key(current, ecosystem), exposure["advisory_id"])
+        if not closers:
             continue
         weight = _today_weight(
             deployment["criticality"], advisory["severity"],
             advisory.get("exploited_day"), exposure["fix_by"], day,
         )
         ranked.append((
-            -weight, deployment_id, exposure["advisory_id"], package, target,
+            -weight, deployment_id, exposure["advisory_id"], ecosystem, package, closers,
         ))
     ranked.sort()
     upgrades = []
     seen = set()
-    for _weight, deployment_id, _advisory_id, package, target in ranked:
-        if len(upgrades) >= slots:
-            break
-        pair = (deployment_id, package)
+    used = set()
+    taken = 0
+    for _weight, deployment_id, _advisory_id, ecosystem, package, closers in ranked:
+        pair = (deployment_id, ecosystem, package)
         if pair in seen:
             continue
+        chosen = _oldest_that_fits(
+            ecosystem, package, closers, deployment_id, used, taken, slots,
+        )
+        if chosen is None:
+            continue
+        group, taken, version = chosen
+        used.add(group)
         seen.add(pair)
-        upgrades.append({
-            "deployment_id": deployment_id, "package": package, "version": target,
-        })
+        upgrades.append(_upgrade(deployment_id, ecosystem, package, version))
     return upgrades
 
 
-def _our_plan(state, day: int, slots: int) -> list[dict]:
-    """Pick, per deployment and package, the release that leaves the least upcoming loss.
+def _oldest_that_fits(ecosystem, package, closers, deployment_id, used, taken, slots):
+    """Oldest closer whose group still fits: (group key, slots taken, version)."""
+    for version in closers:
+        group = _group_key(ecosystem, package, version, deployment_id)
+        if group in used or taken < slots:
+            new_taken = taken if group in used else taken + 1
+            return group, new_taken, version
+    return None
 
-    Rank pairs by loss avoided through the next window, with a discount after that
-    so a severe exposure on a daily window is not ignored. Negative scores still
-    fill leftover slots when a legal upgrade would close an exposure.
+
+def _our_plan(state, day: int, slots: int) -> list[dict]:
+    """Spend each slot on the version group that removes the most upcoming loss.
+
+    A plain upgrade is its own group. A wren, heron, or crane group is every
+    eligible deployment that can move that package to one shared version.
+    Negative closers still fill leftover slots.
     """
     if slots <= 0:
         return []
     weekday = day % 7
     open_by_pair = {}
     for exposure in state.exposures.values():
+        ecosystem, package = _package_of(exposure)
         open_by_pair.setdefault(
-            (exposure["deployment_id"], exposure["package"]), {},
+            (exposure["deployment_id"], ecosystem, package), {},
         )[exposure["advisory_id"]] = exposure["fix_by"]
 
     tables = {}
     series = {}
     costs = {}
     chosen = {}
-    candidates = []
+    grouped = {}
+    solos = []
     for deployment_id, deployment in state.deployments.items():
-        if weekday not in deployment["windows"]:
+        if weekday not in deployment["windows"] or state.frozen(deployment_id, day):
             continue
         gap = _gap(deployment["windows"], weekday)
         criticality = deployment["criticality"]
-        for package, current in deployment["packages"].items():
-            open_fix = open_by_pair.get((deployment_id, package))
+        for (ecosystem, package), current in deployment["packages"].items():
+            open_fix = open_by_pair.get((deployment_id, ecosystem, package))
             if not open_fix:
                 continue
-            table = tables.get(package)
-            if table is None:
-                table = _table(state, package)
-                tables[package] = table
+            table = _cached_table(tables, state, ecosystem, package)
             if table is None:
                 continue
             signature = (
-                package, current, criticality, gap, tuple(sorted(open_fix.items())),
+                ecosystem, package, current, criticality, gap,
+                tuple(sorted(open_fix.items())),
             )
-            hit = chosen.get(signature)
-            if hit is None and signature not in chosen:
-                hit = _best_version(
-                    table, current, open_fix, criticality, gap, day, series, costs,
+            profile = chosen.get(signature)
+            if profile is None and signature not in chosen:
+                profile = _eligible(
+                    table, current, ecosystem, open_fix, criticality, gap, day, series, costs,
                 )
-                chosen[signature] = hit
-            if not hit:
+                chosen[signature] = profile
+            if not profile:
                 continue
-            version, value = hit
-            candidates.append((value, deployment_id, package, version))
-    candidates.sort(key=lambda item: (-item[0], item[1], item[2]))
-    return [
-        {"deployment_id": deployment_id, "package": package, "version": version}
-        for _value, deployment_id, package, version in candidates[:slots]
-    ]
+            if ecosystem == "plain":
+                index = min(profile, key=lambda item: (-profile[item], item))
+                solos.append({
+                    "ecosystem": ecosystem,
+                    "package": package,
+                    "version": table["versions"][index],
+                    "value": profile[index],
+                    "members": [deployment_id],
+                })
+            else:
+                grouped.setdefault((ecosystem, package), []).append({
+                    "deployment_id": deployment_id,
+                    "values": profile,
+                    "versions": table["versions"],
+                })
+
+    groups = list(solos)
+    for (ecosystem, package), records in grouped.items():
+        for group in _partition(records):
+            group["ecosystem"] = ecosystem
+            group["package"] = package
+            groups.append(group)
+    groups.sort(key=lambda item: (
+        -item["value"], item["ecosystem"], item["package"], item["version"],
+    ))
+    upgrades = []
+    for group in groups[:slots]:
+        for deployment_id in group["members"]:
+            upgrades.append(_upgrade(
+                deployment_id, group["ecosystem"], group["package"], group["version"],
+            ))
+    upgrades.sort(key=lambda item: (
+        item["deployment_id"], item["ecosystem"], item["package"],
+    ))
+    return upgrades
 
 
-def _table(state, package: str):
-    releases = state.releases.get(package) or []
+def _partition(records: list) -> list[dict]:
+    """Split records into version groups. Each round takes the version whose
+    remaining deployments remove the most loss together, then drops those
+    deployments so the next version covers whoever is left.
+    """
+    totals = {}
+    counts = {}
+    for record in records:
+        for index, value in record["values"].items():
+            totals[index] = totals.get(index, 0.0) + value
+            counts[index] = counts.get(index, 0) + 1
+    left = {id(record): record for record in records}
+    groups = []
+    while left:
+        best_index = None
+        best_key = None
+        for index, count in counts.items():
+            if count <= 0:
+                continue
+            key = (-totals[index], index)
+            if best_key is None or key < best_key:
+                best_key = key
+                best_index = index
+        if best_index is None:
+            break
+        members = []
+        for record in list(left.values()):
+            if best_index not in record["values"]:
+                continue
+            members.append(record["deployment_id"])
+            for index, value in record["values"].items():
+                totals[index] -= value
+                counts[index] -= 1
+            del left[id(record)]
+        if not members:
+            counts[best_index] = 0
+            continue
+        version = records[0]["versions"][best_index]
+        groups.append({
+            "version": version,
+            "value": sum(
+                record["values"][best_index]
+                for record in records
+                if record["deployment_id"] in members and best_index in record["values"]
+            ),
+            "members": members,
+        })
+    return groups
+
+
+def _package_of(exposure: dict) -> tuple[str, str]:
+    return exposure.get("ecosystem") or "plain", exposure["package"]
+
+
+def _group_key(ecosystem: str, package: str, version: str, deployment_id: str):
+    if ecosystem == "plain":
+        return ("plain", deployment_id, package)
+    return (ecosystem, package, version_key(version, ecosystem))
+
+
+def _upgrade(deployment_id: str, ecosystem: str, package: str, version: str) -> dict:
+    return {
+        "deployment_id": deployment_id,
+        "ecosystem": ecosystem,
+        "package": package,
+        "version": version,
+    }
+
+
+def _cached_table(tables: dict, state, ecosystem: str, package: str):
+    key = (ecosystem, package)
+    if key not in tables:
+        tables[key] = _table(state, ecosystem, package)
+    return tables[key]
+
+
+def _table(state, ecosystem: str, package: str):
+    releases = list(state.installable((ecosystem, package)) or [])
     if not releases:
         return None
-    paired = sorted((version_key(version), version) for version in releases)
+    unique = {}
+    for version in releases:
+        identity = version_key(version, ecosystem)
+        if identity not in unique:
+            unique[identity] = version
+    paired = sorted(unique.items())
     keys = [item[0] for item in paired]
     versions = [item[1] for item in paired]
-    advisory_ids = list(state.advisories_by_package.get(package) or [])
+    advisory_ids = list(state.advisories_by_package.get((ecosystem, package)) or [])
     advisories = []
     spans = []
     known = set()
@@ -146,7 +277,7 @@ def _table(state, package: str):
             continue
         known.add(advisory_id)
         advisories.append(advisory)
-        spans.append(_merge(_spans(keys, advisory.get("ranges") or [])))
+        spans.append(_merge(_spans(keys, advisory.get("ranges") or [], ecosystem)))
     by_id = {advisory["advisory_id"]: index for index, advisory in enumerate(advisories)}
     return {
         "keys": keys,
@@ -157,14 +288,18 @@ def _table(state, package: str):
     }
 
 
-def _spans(keys: list, ranges: list) -> list[tuple[int, int]]:
+def _spans(keys: list, ranges: list, ecosystem: str) -> list[tuple[int, int]]:
     total = len(keys)
     found = []
     for item in ranges:
         introduced = item.get("introduced")
         fixed = item.get("fixed")
-        start = 0 if introduced is None else bisect.bisect_left(keys, version_key(introduced))
-        stop = total if fixed is None else bisect.bisect_left(keys, version_key(fixed))
+        start = 0 if introduced is None else bisect.bisect_left(
+            keys, version_key(introduced, ecosystem),
+        )
+        stop = total if fixed is None else bisect.bisect_left(
+            keys, version_key(fixed, ecosystem),
+        )
         if start < stop:
             found.append((start, stop))
     return found
@@ -187,34 +322,37 @@ def _merge(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return merged
 
 
-def _oldest_outside(table: dict, current, advisory_id: str):
+def _covered(spans: list[tuple[int, int]], position: int) -> bool:
+    for start, stop in spans:
+        if start > position:
+            return False
+        if position < stop:
+            return True
+    return False
+
+
+def _closers(table: dict, current, advisory_id: str) -> list[str]:
     index = table["index"].get(advisory_id)
     if index is None:
-        return None
-    position = bisect.bisect_right(table["keys"], current)
-    limit = len(table["keys"])
-    for start, stop in table["spans"][index]:
-        if stop <= position:
+        return []
+    spans = table["spans"][index]
+    found = []
+    for position, identity in enumerate(table["keys"]):
+        if identity <= current or _covered(spans, position):
             continue
-        if start > position:
-            return table["versions"][position]
-        position = stop
-        if position >= limit:
-            return None
-    if position >= limit:
-        return None
-    return table["versions"][position]
+        found.append(table["versions"][position])
+    return found
 
 
-def _best_version(table, current, open_fix, criticality, gap, day, series, costs):
+def _eligible(table, current, ecosystem, open_fix, criticality, gap, day, series, costs):
     keys = table["keys"]
-    start = bisect.bisect_right(keys, version_key(current))
+    start = bisect.bisect_right(keys, version_key(current, ecosystem))
     count_versions = len(keys)
     if start >= count_versions:
-        return None
+        return {}
     open_ids = [advisory_id for advisory_id in open_fix if advisory_id in table["index"]]
     if not open_ids:
-        return None
+        return {}
     total = count_versions
     weight = [0.0] * (total + 1)
     covered = [0] * (total + 1)
@@ -239,19 +377,14 @@ def _best_version(table, current, open_fix, criticality, gap, day, series, costs
     running_weight = 0.0
     running_count = 0
     open_count = len(open_ids)
-    best_index = None
-    best_weight = None
+    profile = {}
     for position in range(total):
         running_weight += weight[position]
         running_count += covered[position]
         if position < start or running_count >= open_count:
             continue
-        if best_weight is None or running_weight < best_weight:
-            best_weight = running_weight
-            best_index = position
-    if best_index is None:
-        return None
-    return table["versions"][best_index], current_cost - best_weight
+        profile[position] = current_cost - running_weight
+    return profile
 
 
 def _paint(diff: list, spans: list, amount) -> None:

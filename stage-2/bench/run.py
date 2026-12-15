@@ -1,6 +1,6 @@
 """Build the stage image and compare quarter loss against PLANNER=baseline.
 
-Run from stage-1/ with the challenge virtualenv (it provides httpx):
+Run from stage-2/ with the challenge virtualenv (it provides httpx):
 
     ../../../starfield-buildathon-2026/.venv/bin/python bench/run.py
 
@@ -21,9 +21,9 @@ CHALLENGE = os.path.abspath(os.path.join(
 sys.path.insert(0, CHALLENGE)
 
 from held import quarter_score  # noqa: E402
-from world_1 import Http, World, audit, make_quarter  # noqa: E402
+from world_2 import Http, World, audit, make_quarter  # noqa: E402
 
-IMAGE = "exposure-stage-1-bench"
+IMAGE = "exposure-stage-2-bench"
 SEEDS = (1, 2, 3, 4, 5)
 DOCKER = os.environ.get(
     "DOCKER", "/Applications/Docker.app/Contents/Resources/bin/docker",
@@ -86,7 +86,7 @@ def stop(names: list[str]) -> None:
 def play(url: str, seed: int) -> int:
     service = Http(url)
     try:
-        world = World(make_quarter(seed), service, 1)
+        world = World(make_quarter(seed), service)
         world.play()
         audit(world)
         return world.result.loss

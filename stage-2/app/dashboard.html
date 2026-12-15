@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exposure operations</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1c1915;
+      --muted: #5c564c;
+      --line: #e4ddd0;
+      --paper: #f7f4ee;
+      --card: #fffdf8;
+      --bad: #8c2f2f;
+      --bad-bg: #f8e8e4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 16px/1.45 "Iowan Old Style", Palatino, Georgia, serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    main { max-width: 52rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+    h1 { font-size: 1.75rem; font-weight: 600; margin: 0 0 0.25rem; }
+    .lede { color: var(--muted); margin: 0 0 1.5rem; }
+    form, .toolbar {
+      display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; margin-bottom: 1rem;
+    }
+    label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; color: var(--muted); }
+    input, select, button {
+      font: inherit; color: inherit; background: var(--card);
+      border: 1px solid var(--line); border-radius: 0.4rem; padding: 0.45rem 0.6rem;
+    }
+    input { min-width: 16rem; }
+    button { cursor: pointer; background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--ink); outline-offset: 2px;
+    }
+    [hidden] { display: none !important; }
+    #dashboard-error {
+      margin: 0 0 1rem; padding: 0.75rem 0.9rem; border-radius: 0.4rem;
+      background: var(--bad-bg); color: var(--bad);
+    }
+    #summary { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
+    #summary p {
+      margin: 0; min-width: 7rem; padding: 0.7rem 0.85rem; background: var(--card);
+      border: 1px solid var(--line); border-radius: 0.4rem;
+      font-variant-numeric: tabular-nums; font-size: 1.25rem;
+    }
+    #exposures { display: flex; flex-direction: column; gap: 0.5rem; }
+    article {
+      display: grid; grid-template-columns: 1.4fr 0.8fr 0.6fr 0.6fr; gap: 0.75rem;
+      padding: 0.7rem 0.85rem; background: var(--card); border: 1px solid var(--line);
+      border-radius: 0.4rem; font-variant-numeric: tabular-nums;
+    }
+    @media (max-width: 40rem) {
+      article { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Exposure operations</h1>
+    <p class="lede">Open fleet risk for the current day.</p>
+    <form id="gate">
+      <label>Operations token
+        <input id="dashboard-token" data-testid="dashboard-token" type="text" autocomplete="off" spellcheck="false">
+      </label>
+      <button id="dashboard-open" data-testid="dashboard-open" type="submit">Open</button>
+      <button id="dashboard-refresh" data-testid="dashboard-refresh" type="button">Refresh</button>
+    </form>
+    <p id="dashboard-error" data-testid="dashboard-error" hidden></p>
+    <div class="toolbar">
+      <label>Ecosystem
+        <select id="exposures-ecosystem" data-testid="exposures-ecosystem">
+          <option value="">All ecosystems</option>
+          <option value="plain">plain</option>
+          <option value="wren">wren</option>
+          <option value="heron">heron</option>
+          <option value="crane">crane</option>
+        </select>
+      </label>
+    </div>
+    <div id="summary"></div>
+    <div id="exposures" data-testid="exposures"></div>
+  </main>
+  <script>
+    (function () {
+      var token = document.getElementById("dashboard-token");
+      var gate = document.getElementById("gate");
+      var refresh = document.getElementById("dashboard-refresh");
+      var error = document.getElementById("dashboard-error");
+      var ecosystem = document.getElementById("exposures-ecosystem");
+      var summaryHost = document.getElementById("summary");
+      var list = document.getElementById("exposures");
+      var opened = false;
+      var seq = 0;
+
+      function clearFleet() {
+        summaryHost.replaceChildren();
+        list.replaceChildren();
+      }
+
+      function showError(message) {
+        opened = false;
+        clearFleet();
+        error.hidden = false;
+        error.textContent = message;
+      }
+
+      function numberText(value) {
+        return String(value);
+      }
+
+      function addField(testId, value) {
+        var node = document.createElement("p");
+        node.setAttribute("data-testid", testId);
+        node.textContent = numberText(value);
+        summaryHost.appendChild(node);
+      }
+
+      function addCell(row, testId, value) {
+        var node = document.createElement("span");
+        node.setAttribute("data-testid", testId);
+        node.textContent = value;
+        row.appendChild(node);
+      }
+
+      function render(summary, exposures) {
+        error.hidden = true;
+        error.textContent = "";
+        clearFleet();
+        addField("summary-day", summary.day);
+        addField("summary-open-exposures", summary.open_exposures);
+        addField("summary-overdue", summary.overdue);
+        addField("summary-exploited-open", summary.exploited_open);
+        addField("summary-risk", summary.risk);
+        var rows = exposures && exposures.exposures ? exposures.exposures : [];
+        for (var i = 0; i < rows.length; i += 1) {
+          var item = rows[i];
+          var id = item.deployment_id + "/" + item.advisory_id;
+          var row = document.createElement("article");
+          row.setAttribute("data-testid", "exposure-" + id);
+          var eco = item.ecosystem || "plain";
+          var state = item.exploited ? "exploited" : item.overdue ? "overdue" : "open";
+          addCell(row, "exposure-" + id + "-package", eco + " " + item.package);
+          addCell(row, "exposure-" + id + "-version", String(item.version));
+          addCell(row, "exposure-" + id + "-due", numberText(item.fix_by));
+          addCell(row, "exposure-" + id + "-state", state);
+          list.appendChild(row);
+        }
+        opened = true;
+      }
+
+      function deniedMessage() {
+        return "The token is not an operations token.";
+      }
+
+      async function readJson(path, headers) {
+        var response = await fetch(path, { headers: headers });
+        if (response.status === 401 || response.status === 403) {
+          return { ok: false, message: deniedMessage() };
+        }
+        if (!response.ok) {
+          return { ok: false, message: "The fleet could not be read." };
+        }
+        return { ok: true, body: await response.json() };
+      }
+
+      async function load() {
+        var mine = ++seq;
+        var headers = { Authorization: "Bearer " + token.value };
+        var filter = ecosystem.value;
+        var exposurePath = "/exposures?limit=50";
+        if (filter) {
+          exposurePath += "&ecosystem=" + encodeURIComponent(filter);
+        }
+        try {
+          var summary = await readJson("/summary", headers);
+          if (mine !== seq) return;
+          if (!summary.ok) {
+            showError(summary.message);
+            return;
+          }
+          var exposures = await readJson(exposurePath, headers);
+          if (mine !== seq) return;
+          if (!exposures.ok) {
+            showError(exposures.message);
+            return;
+          }
+          render(summary.body, exposures.body);
+        } catch (err) {
+          if (mine !== seq) return;
+          showError("The fleet could not be read.");
+        }
+      }
+
+      gate.addEventListener("submit", function (event) {
+        event.preventDefault();
+        load();
+      });
+      refresh.addEventListener("click", function () {
+        load();
+      });
+      ecosystem.addEventListener("change", function () {
+        if (opened) load();
+      });
+    }());
+  </script>
+</body>
+</html>
