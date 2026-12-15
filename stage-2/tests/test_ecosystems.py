@@ -106,7 +106,8 @@ class Stage2Ecosystems(unittest.TestCase):
             "wren": ("1.2.3-01", "1.2.3-1234567890", "1.2.3-alpha..1", "1.2.3+bad_key",
                      "1.2.3+" + "a" * 59),
             "heron": ("1.2.3.4.5.6", "01!2", "2.0rc01", "2.0rc1.post2", "2.0.RC1"),
-            "crane": ("x1", "01:1", "1.0000000000", "1.2-rev-2", "1.2-"),
+            "crane": ("x1", "01:1", "1.0000000000", "1-0000000000", "1.2-rev-2", "1.2-",
+                      "1" + "a" * 64),
         }
         for ecosystem, versions in invalid.items():
             for version in versions:
@@ -119,15 +120,31 @@ class Stage2Ecosystems(unittest.TestCase):
                                  ]), ecosystem))
                     self.request("/deployments/d.2/scans", 422, code="validation_failed",
                                  caller="scanner", body=packages(0, (ecosystem, "widget", version)))
+                    self.request("/yanks", 422, code="validation_failed", caller="feed",
+                                 body=versioned(release(version), ecosystem))
         self.publish("wren", "1.2.3+" + "a" * 58)  # 64 characters.
+        self.publish("wren", "1.2.3-rc+0000000000.001")  # Build identifiers are not numbers.
         self.publish("heron", "999999999!999999999.999999999.999999999.999999999.999999999.dev0")
-        for bad in [None, False, [], "Wren", "missing"]:
-            self.request("/releases", 422, code="validation_failed", caller="feed",
-                         body=versioned(release("1.2.3"), bad))
-        self.request("/exposures?ecosystem=missing", 422, code="validation_failed", caller="ops")
+        self.publish("crane", "1" + "a" * 63)
+
+    def test_invalid_ecosystem_is_not_the_plain_default(self):
+        self.publish("plain", "1.2.3")
+        for bad in (None, False, [], {}, "", "Wren", "missing"):
+            with self.subTest(ecosystem=bad):
+                for path, body in (("/releases", release("1.2.3")), ("/advisories", advisory()),
+                                   ("/yanks", release("1.2.3"))):
+                    self.request(path, 422, code="validation_failed", caller="feed",
+                                 body=versioned(body, bad))
+                self.request("/deployments/d.2/scans", 422, code="validation_failed",
+                             caller="scanner", body=packages(0, (bad, "widget", "1.2.3")))
+        for query in ("", "Wren", "missing"):
+            self.request(f"/exposures?ecosystem={query}", 422, code="validation_failed", caller="ops")
+        self.assertEqual(self.request("/yanks", 200, caller="feed", body=release("1.2.3")),
+                         {"yank": versioned(release("1.2.3"), "plain")})
 
     def test_version_order_chain_in_each_ecosystem(self):
         chains = {
+            "plain": ("0.0.0", "1.0.0", "1.2.9", "1.2.10", "1.10.0", "10.0.0"),
             "wren": ("1.0.0-rc", "1.0.0-rc.a", "1.0.0-rc.2", "1.0.0-rc.10", "1.0.0"),
             "heron": ("2.dev0", "2a0", "2b0", "2rc0", "2", "2.post0", "2.post1", "1!0"),
             "crane": ("1~~", "1~", "1", "1-1", "1-02", "1A", "1a", "1.", "1+", "1:0"),
@@ -330,4 +347,9 @@ class Stage2Ecosystems(unittest.TestCase):
         old_exposures = self.request("/exposures?ecosystem=plain", 200, caller="ops")["exposures"]
         self.assertEqual([(e["ecosystem"], e["version"]) for e in old_exposures], [("plain", "1.9.0")])
         self.assertEqual(self.request("/exposures?ecosystem=wren", 200, caller="ops")["exposures"], [])
+        self.request("/releases", 409, code="stale_time", caller="feed", body=release("3.0.0", 6))
         self.publish("wren", "1.9.0", day=7)  # Name and text match the migrated plain release.
+        fresh = self.request("/plans", 201, caller="ops", body={"day": 14, "slots": 2})["plan"]
+        self.assertEqual(fresh["upgrades"], [
+            {"deployment_id": "d.2", "ecosystem": "plain", "package": "widget", "version": "1.10.0"},
+        ])
