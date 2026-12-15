@@ -4,7 +4,7 @@ import os
 import time
 import unittest
 
-from local_service import LocalService
+from local_service import managed_service
 from test_conformance import TOKENS, advisory, http, release
 
 
@@ -12,7 +12,7 @@ class Stage1Load(unittest.TestCase):
     def setUp(self):
         self.base = os.environ.get("BASE_URL", "").rstrip("/")
         if not self.base:
-            service = LocalService()
+            service = managed_service()
             self.addCleanup(service.close)
             self.base = service.start()
 
@@ -37,6 +37,7 @@ class Stage1Load(unittest.TestCase):
             result = http(path, base=self.base, **kwargs)
             if measure:
                 samples[measure] = time.monotonic() - before
+                self.assertLess(samples[measure], 1, (measure, result[0]))
             self.assertEqual(result[0], status, (path, result))
             return result[1]
 

@@ -2,13 +2,13 @@
 
 import unittest
 
-from local_service import LocalService
+from local_service import managed_service
 from test_conformance import RESET, TOKENS, advisory, http, release, scan
 
 
 class Stage1Restart(unittest.TestCase):
     def setUp(self):
-        self.service = LocalService()
+        self.service = managed_service()
         self.addCleanup(self.service.close)
         self.service.start()
 

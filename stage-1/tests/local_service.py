@@ -11,6 +11,14 @@ import urllib.error
 import urllib.request
 
 
+def healthy(url):
+    try:
+        with urllib.request.urlopen(url + "/health", timeout=1) as response:
+            return response.status == 200
+    except (urllib.error.URLError, TimeoutError):
+        return False
+
+
 class LocalService:
     def __init__(self):
         self.directory = tempfile.TemporaryDirectory(prefix="stage1-acceptance-")
@@ -37,12 +45,9 @@ class LocalService:
             )
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline and self.process.poll() is None:
-            try:
-                with urllib.request.urlopen(self.url + "/health", timeout=1) as response:
-                    if response.status == 200:
-                        return self.url
-            except (urllib.error.URLError, TimeoutError):
-                time.sleep(0.025)
+            if healthy(self.url):
+                return self.url
+            time.sleep(0.025)
         self.stop()
         raise RuntimeError(f"stage-1 service did not become healthy:\n{self.log.read_text()[-8000:]}")
 
@@ -57,3 +62,51 @@ class LocalService:
             self.stop()
         finally:
             self.directory.cleanup()
+
+
+class DockerService:
+    """Same container, including its writable layer/volumes, across hard restarts."""
+
+    def __init__(self, image):
+        self.image = image
+        self.container = None
+        self.url = None
+
+    @staticmethod
+    def docker(*args):
+        return subprocess.run(["docker", *args], check=True, text=True, capture_output=True,
+                              timeout=15).stdout.strip()
+
+    def start(self):
+        if self.container is None:
+            self.container = self.docker(
+                "container", "create", "--cpus=2", "--memory=3g", "--env", "PORT=18080",
+                "--publish", "127.0.0.1::18080", self.image,
+            )
+        self.docker("container", "start", self.container)
+        endpoint = self.docker("container", "port", self.container, "18080/tcp")
+        self.url = "http://" + endpoint
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            if healthy(self.url):
+                return self.url
+            if self.docker("container", "inspect", "--format", "{{.State.Running}}",
+                           self.container) != "true":
+                break
+            time.sleep(0.1)
+        result = subprocess.run(["docker", "container", "logs", "--tail", "80", self.container],
+                                text=True, capture_output=True, timeout=5)
+        raise RuntimeError(f"stage-1 container did not become healthy:\n{result.stdout}{result.stderr}")
+
+    def stop(self):
+        self.docker("container", "kill", "--signal", "KILL", self.container)
+
+    def close(self):
+        if self.container is not None:
+            self.docker("container", "rm", "--force", "--volumes", self.container)
+            self.container = None
+
+
+def managed_service():
+    image = os.environ.get("STAGE1_TEST_IMAGE")
+    return DockerService(image) if image else LocalService()

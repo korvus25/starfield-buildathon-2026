@@ -1,16 +1,20 @@
 """Independent Stage 1 acceptance tests; HTTP only, no application imports."""
 
+import atexit
 import concurrent.futures
 import copy
 import json
 import os
+import threading
 import unittest
-import urllib.error
 import urllib.parse
-import urllib.request
+
+import httpx
 
 
 BASE_URL = os.environ.get("BASE_URL", "").rstrip("/")
+CLIENT = httpx.Client(timeout=1, trust_env=False)
+atexit.register(CLIENT.close)
 TOKENS = {role: f"stage1-test-{role}" for role in ("feed", "scanner", "ops", "one", "two")}
 RESET = {
     "teams": [{"team_id": team, "token": TOKENS[team]} for team in ("one", "two")],
@@ -34,15 +38,10 @@ def http(path, *, body=None, raw=None, caller=None, token=None, key=None, base=N
     data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
     if data is not None:
         headers["Content-Type"] = "application/json"
-    request = urllib.request.Request((base or BASE_URL) + path, data=data, headers=headers)
     timeout = 10 if path in ("/_test/reset", "/_test/import") else 1
-    try:
-        response = urllib.request.urlopen(request, timeout=timeout)
-    except urllib.error.HTTPError as error:
-        response = error
-    with response:
-        content = response.read()
-        return response.status, json.loads(content) if content and path != "/health" else None
+    response = CLIENT.request("POST" if data is not None else "GET", (base or BASE_URL) + path,
+                              content=data, headers=headers, timeout=timeout)
+    return response.status_code, response.json() if response.content and path != "/health" else None
 
 
 def release(version, day=0, package="widget"):
@@ -69,9 +68,9 @@ class Stage1Conformance(unittest.TestCase):
     def setUpClass(cls):
         global BASE_URL
         if not BASE_URL:
-            from local_service import LocalService
+            from local_service import managed_service
 
-            service = LocalService()
+            service = managed_service()
             cls.addClassCleanup(service.close)
             BASE_URL = service.start()
 
@@ -168,6 +167,97 @@ class Stage1Conformance(unittest.TestCase):
         })
         self.error("/releases", 409, "already_released", caller="feed",
                    body=release("999999999.0.0", package="p" * 64), key="still-exists")
+
+    def test_strict_ids_boundaries_and_reset_shape(self):
+        reset_cases = [
+            {"extra": True}, {"feed_token": ""}, {"scanner_token": 17},
+            {"teams": [{**RESET["teams"][0], "extra": 0}]},
+            {"teams": [{"team_id": "bad/id", "token": "token"}]},
+        ]
+        reset_cases += [
+            {"deployments": [{**RESET["deployments"][0], **fields}]}
+            for fields in ({"deployment_id": "x" * 65}, {"deployment_id": "x\n"},
+                           {"deployment_id": 1}, {"deployment_id": ""}, {"criticality": True},
+                           {"windows": []}, {"windows": [-1]}, {"windows": [7]}, {"extra": 1})
+        ]
+        for fields in reset_cases:
+            with self.subTest(reset=fields):
+                self.error("/_test/reset", 422, "validation_failed", body={**RESET, **fields})
+        for fields in (
+            {"advisory_id": "a/b"}, {"advisory_id": "x" * 65}, {"advisory_id": 5},
+            {"severity": True}, {"severity": -1}, {"severity": 101}, {"severity": "90"},
+            {"likelihood": False}, {"likelihood": -1}, {"likelihood": 1001},
+            {"likelihood": 100.0}, {"ranges": {}},
+            {"ranges": [{"introduced": "1.10.0", "fixed": "1.9.0"}]},
+            {"ranges": [{"introduced": "01.0.0", "fixed": None}]},
+        ):
+            with self.subTest(advisory=fields):
+                self.error("/advisories", 422, "validation_failed", caller="feed",
+                           body={**advisory(day=100), **fields}, key="bad-advisory-boundary")
+        for value in ("!widget", "-", "", "widget\n", "a" * 65, None):
+            self.error("/releases", 422, "validation_failed", caller="feed",
+                       body=release("0.0.0", 100, package=value), key="bad-package")
+        longest = "A.Z:_" + "-" * 59
+        edge = {**advisory(longest), "severity": 100, "likelihood": 1000, "ranges": [
+            {"introduced": "0.0.0", "fixed": f"1.{i}.0"} for i in range(10)
+        ]}
+        stored = self.success("/advisories", 201, caller="feed", body=edge)
+        self.assertEqual(self.success("/advisories/" + longest, 200, caller="ops"), stored)
+        edge_change = {"day": 0, "windows": [6, 0, 3], "criticality": 1}
+        changed = self.success("/deployments/d.2/changes", 200, caller="ops", body=edge_change)
+        self.assertEqual(changed["deployment"]["windows"], [6, 0, 3])
+        self.assertEqual(self.success("/summary", 200, caller="ops")["day"], 0)
+
+    def test_every_mutating_route_requires_key_and_checks_strict_body(self):
+        self.releases("1.0.0")
+        self.success("/advisories", 201, caller="feed", body=advisory())
+        cases = [
+            ("/releases", "feed", release("1.1.0", 1)),
+            ("/advisories", "feed", advisory("B", day=1)),
+            ("/advisories/A/exploited", "feed", {"day": 1}),
+            ("/deployments/d.2/scans", "scanner", scan(1, widget="1.0.0")),
+            ("/deployments/d.2/changes", "ops", {"day": 1, "criticality": 2}),
+            ("/tokens", "ops", {"day": 1, "role": "feed", "token": "new-feed"}),
+            ("/plans", "ops", {"day": 1, "slots": 2}),
+        ]
+        for path, caller, body in cases:
+            with self.subTest(path=path):
+                for key in (None, "", "x" * 201):
+                    self.error(path, 422, "validation_failed", caller=caller, body=body, key=key)
+                for invalid in ({**body, "extra": True}, {**body, "day": False},
+                                {k: v for k, v in body.items() if k != "day"}, []):
+                    self.error(path, 422, "validation_failed", caller=caller, body=invalid,
+                               key="strict-fields")
+                for malformed in (b"{", b"{} {}", b"null"):
+                    self.error(path, 422, "validation_failed", caller=caller, raw=malformed,
+                               key="strict-fields")
+        self.assertEqual(self.success("/summary", 200, caller="ops")["day"], 0)
+
+    def test_token_selector_exact_response_and_retired_scanner_key(self):
+        for fields in (
+            {}, {"role": "feed", "team_id": "one"}, {"role": "ops"},
+            {"role": True}, {"team_id": "bad/id"}, {"team_id": 1},
+            {"role": "scanner", "token": ""}, {"role": "scanner", "token": 7},
+        ):
+            self.error("/tokens", 422, "validation_failed", caller="ops",
+                       body={"day": 10, "token": "stage1-test-fresh", **fields}, key="bad-token")
+        self.error("/tokens", 404, "not_found", caller="ops", key="unknown-team",
+                   body={"day": 10, "team_id": "unknown", "token": "stage1-test-fresh"})
+        self.error("/tokens", 409, "token_taken", caller="ops", key="another-callers-token",
+                   body={"day": 10, "role": "scanner", "token": TOKENS["two"]})
+        written = self.success("/deployments/d.2/scans", 200, caller="scanner", body=scan(1),
+                               key="rotated-scan")
+        for selector, value in (("role", "scanner"), ("role", "feed"), ("team_id", "one")):
+            token = "stage1-test-rotated-" + value
+            doc = {"day": 2, selector: value, "token": token}
+            self.assertEqual(self.success("/tokens", 200, caller="ops", body=doc),
+                             {"token": {selector: value, "day": 2}})
+        self.error("/deployments/d.2/scans", 401, "unauthenticated", caller="scanner",
+                   body=scan(1), key="rotated-scan")
+        self.assertEqual(http("/deployments/d.2/scans", token="stage1-test-rotated-scanner",
+                              body=scan(1), key="rotated-scan"), (200, written))
+        self.error("/deployments/d.2", 401, "unauthenticated", caller="one")
+        self.assertEqual(http("/deployments/d.2", token="stage1-test-rotated-one")[0], 200)
 
     def test_exposure_lifecycle_numeric_ranges_and_risk(self):
         self.releases("1.9.0", "1.10.0", "1.11.0", "2.0.0")
@@ -293,6 +383,33 @@ class Stage1Conformance(unittest.TestCase):
         self.success("/deployments/d.2/scans", 200, caller="scanner", body=scan(4, widget="1.10.0"),
                      key="original")
 
+    def test_every_mutation_replays_its_original_response_after_state_changes(self):
+        next_scanner = "stage1-test-scanner-next"
+        cases = [
+            ("/releases", "feed", release("1.9.0", 1), 201),
+            ("/advisories", "feed", advisory(day=1), 201),
+            ("/advisories/A/exploited", "feed", {"day": 2}, 200),
+            ("/deployments/d.2/scans", "scanner", scan(3, widget="1.9.0"), 200),
+            ("/deployments/d.2/changes", "ops", {"day": 4, "criticality": 2}, 200),
+            ("/tokens", "ops", {"role": "scanner", "token": next_scanner, "day": 5}, 200),
+            ("/plans", "ops", {"day": 7, "slots": 1}, 201),
+        ]
+        replies = [self.success(path, status, caller=caller, body=body, key=f"history-{i}")
+                   for i, (path, caller, body, status) in enumerate(cases)]
+        self.success("/deployments/d.2/scans", 200, token=next_scanner, body=scan(8))
+        self.success("/deployments/d.2/changes", 200, caller="ops",
+                     body={"day": 9, "criticality": 5})
+        for i, (path, caller, body, status) in enumerate(cases):
+            with self.subTest(path=path):
+                auth = {"token": next_scanner} if caller == "scanner" else {"caller": caller}
+                altered_wire = json.dumps(body, sort_keys=True, indent=1).encode()
+                self.assertEqual(http(path, raw=altered_wire, key=f"history-{i}", **auth),
+                                 (status, replies[i]))
+        current = self.success("/deployments/d.2", 200, caller="ops")["deployment"]
+        self.assertEqual((current["criticality"], current["last_scan_day"], current["packages"]),
+                         (5, 8, []))
+        self.assertEqual(self.success("/summary", 200, caller="ops")["day"], 9)
+
     def test_plan_is_feasible_fills_slots_and_does_not_deploy(self):
         self.releases("2.0.0", "1.10.0", "1.9.0")
         self.releases("1.0.0", "1.1.0", package="addon")
@@ -313,6 +430,9 @@ class Stage1Conformance(unittest.TestCase):
         self.error("/plans", 409, "already_planned", caller="ops", key="new-plan-key",
                    body={"day": 0, "slots": 1})
         before = self.exposures()
+        small = self.success("/plans", 201, caller="ops", body={"day": 3, "slots": 1})["plan"]
+        self.assertEqual(len(small["upgrades"]), 1)
+        self.assertEqual(small["upgrades"][0]["deployment_id"], "d:1")
         plan = self.success("/plans", 201, caller="ops", body={"day": 7, "slots": 1000})["plan"]
         self.assertEqual((plan["day"], plan["slots"]), (7, 1000))
         seen = {}
@@ -336,8 +456,10 @@ class Stage1Conformance(unittest.TestCase):
 
     def test_concurrent_retries_and_same_day_publication(self):
         body = release("1.9.0", 2)
+        together = threading.Barrier(50)
 
         def replay(_):
+            together.wait(timeout=5)
             return http("/releases", body=body, caller="feed", key="one-release")
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=50) as pool:
@@ -360,6 +482,35 @@ class Stage1Conformance(unittest.TestCase):
             ]
             self.assertEqual([f.result()[0] for f in both], [201, 200])
         self.assertEqual([(e["advisory_id"], e["opened_day"]) for e in self.exposures()], [("A", 2)])
+
+    def test_concurrent_day_race_acknowledgements_match_released_versions(self):
+        together = threading.Barrier(50)
+
+        def publish(i):
+            # Each package is unique; the only valid reason for a 409 is ordering by day.
+            day = 12 if i == 0 else 11
+            doc = release("1.0.0", day=day, package=f"race-{i}")
+            together.wait(timeout=5)
+            return http("/releases", body=doc, caller="feed", key=f"race-day-{i}")
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=50) as pool:
+            results = list(pool.map(publish, range(50)))
+        self.assertEqual(results[0][0], 201)
+        self.assertEqual(self.success("/summary", 200, caller="ops")["day"], 12)
+        for i, (status, doc) in enumerate(results):
+            with self.subTest(package=i):
+                desired = scan(12, **{f"race-{i}": "1.0.0"})
+                key = f"check-day-race-{i}"
+                if status == 201:
+                    self.success("/deployments/d.2/scans", 200, caller="scanner", body=desired,
+                                 key=key)
+                else:
+                    self.assertEqual(status, 409)
+                    self.assertEqual(doc["error"]["code"], "stale_time")
+                    self.error("/deployments/d.2/scans", 409, "unknown_release", caller="scanner",
+                               body=desired, key=key)
+        self.error("/releases", 409, "stale_time", caller="feed", body=release("1.0.0", day=11),
+                   key="strictly-after-day-race")
 
     def test_export_import_restores_tokens_retries_days_and_plan(self):
         self.releases("1.9.0", "1.10.0")
