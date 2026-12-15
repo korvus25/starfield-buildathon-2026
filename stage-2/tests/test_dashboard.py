@@ -150,3 +150,49 @@ class Stage2Dashboard(unittest.TestCase):
         self.open_as(TOKENS["ops"])
         expect(self.get("summary-day")).to_have_text(str(large_day))
         expect(self.get("exposure-d.2/heron-00-due")).to_have_text(str(large_day + 7))
+
+    def test_dashboard_ignores_a_stale_success_after_a_newer_auth_error(self):
+        row = self.seed("heron", 1)
+        self.request("/deployments/d.2/scans", 200, caller="scanner",
+                     body={"day": 0, "packages": [row]})
+        # Gate delivery of a real, fully buffered response to the client-side renderer.
+        # Arming is scoped to the next click; the later invalid request is not delayed.
+        self.page.add_init_script("""
+            const fetchFromService = window.fetch.bind(window);
+            const gate = window.dashboardTestGate = {armed: false, fetching: 0, waiting: []};
+            window.fetch = async (...args) => {
+                if (!gate.armed) return fetchFromService(...args);
+                let deliver;
+                let answer;
+                gate.fetching++;
+                try {
+                    answer = await fetchFromService(...args);
+                    if (answer.ok) {
+                        await answer.clone().arrayBuffer();
+                        deliver = new Promise(resolve => gate.waiting.push(resolve));
+                    }
+                } finally {
+                    gate.fetching--;
+                }
+                await deliver;
+                return answer;
+            };
+        """)
+        self.load()
+        self.open_as(TOKENS["ops"])
+        expect(self.get("exposure-d.2/heron-00")).to_be_visible()
+        self.page.evaluate("dashboardTestGate.armed = true")
+        self.get("dashboard-refresh").click()
+        self.page.wait_for_function("""() =>
+            dashboardTestGate.waiting.length > 0 && dashboardTestGate.fetching === 0""")
+        self.page.evaluate("dashboardTestGate.armed = false")
+
+        self.open_as("unknown-dashboard-token")
+        expect(self.get("dashboard-error")).to_be_visible()
+        self.assert_no_fleet()
+        self.page.evaluate("""async () => {
+            for (const deliver of dashboardTestGate.waiting.splice(0)) deliver();
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }""")
+        expect(self.get("dashboard-error")).to_be_visible()
+        self.assert_no_fleet()
