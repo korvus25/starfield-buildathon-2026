@@ -7,6 +7,7 @@ repeated-key check is journaled before the response is sent.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
@@ -19,6 +20,7 @@ from app.versions import is_version, key as version_key
 
 SNAPSHOT_EVERY = 500
 MAX_BODY = 32 * 1024 * 1024
+IMPORT_BODY = 512 * 1024 * 1024
 _ID = r"[A-Za-z0-9_.:-]{1,64}"
 
 _HEALTH = {"status": "ok"}
@@ -523,12 +525,16 @@ class Service:
         record = self.state.idempotency.get((scope, key))
         if record is None:
             return None
-        if record["path"] != path or record["method"] != "POST" or record["body"] != body:
+        if (
+            record["path"] != path
+            or record["method"] != "POST"
+            or record["body"] != _body_digest(body)
+        ):
             return _fail(
                 409, "idempotency_key_reuse",
                 "That idempotency key was used for a different request.",
             )
-        return record["status"], record["response"]
+        return record["status"], json.loads(record["response"])
 
     def _stale(self, caller, key, path, body, day):
         if day < self.state.highest_day:
@@ -574,15 +580,23 @@ class Service:
         return value, None
 
 
+def _body_digest(body) -> dict:
+    """SHA-256 of the parsed body. Key order does not change the digest."""
+    encoded = json.dumps(
+        body, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    ).encode("utf-8")
+    return {"sha256": hashlib.sha256(encoded).hexdigest()}
+
+
 def _record(caller, key, path, body, status, response) -> dict:
     return {
         "caller": caller.scope,
         "key": key,
         "method": "POST",
         "path": path,
-        "body": body,
+        "body": _body_digest(body),
         "status": status,
-        "response": response,
+        "response": json.dumps(response, separators=(",", ":"), ensure_ascii=False),
     }
 
 
@@ -661,7 +675,14 @@ def _allowed(name: str, kind: str) -> bool:
     return kind in _PERMISSIONS[name]
 
 
-def _read_body(handler: BaseHTTPRequestHandler):
+def _body_limit(method: str, path: str) -> int:
+    """Import carries the whole exported fleet. Every other body stays small."""
+    if method == "POST" and path == "/_test/import":
+        return IMPORT_BODY
+    return MAX_BODY
+
+
+def _read_body(handler: BaseHTTPRequestHandler, limit: int):
     text = handler.headers.get("Content-Length")
     if text is None:
         return b""
@@ -669,7 +690,7 @@ def _read_body(handler: BaseHTTPRequestHandler):
         length = int(text)
     except ValueError:
         return None
-    if length < 0 or length > MAX_BODY:
+    if length < 0 or length > limit:
         return None
     if length == 0:
         return b""
@@ -714,11 +735,12 @@ def make_handler(service: Service):
 
         def _dispatch(self):
             try:
-                raw = _read_body(self)
+                parts = urllib.parse.urlsplit(self.path)
+                path = urllib.parse.unquote(parts.path)
+                raw = _read_body(self, _body_limit(self.command, path))
                 if raw is None:
                     _reply(self, *_INVALID)
                     return
-                parts = urllib.parse.urlsplit(self.path)
                 headers = {key.lower(): value for key, value in self.headers.items()}
                 status, payload = service.handle(
                     self.command,

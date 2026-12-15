@@ -5,6 +5,7 @@ event and is deterministic: a plan event already carries its upgrades.
 """
 from __future__ import annotations
 
+import json
 import re
 
 from app.versions import affected, is_version, key as version_key
@@ -57,6 +58,29 @@ def fix_by(opened_day: int, severity: int) -> int:
 
 def _copy_range(item: dict) -> dict:
     return {"introduced": item["introduced"], "fixed": item["fixed"]}
+
+
+def _digest_ok(value) -> bool:
+    """A body digest is only `{"sha256": "<64 lowercase hex>"}`."""
+    if not isinstance(value, dict) or set(value) != {"sha256"}:
+        return False
+    digest = value["sha256"]
+    return (
+        isinstance(digest, str)
+        and len(digest) == 64
+        and all(character in "0123456789abcdef" for character in digest)
+    )
+
+
+def _response_text_ok(value) -> bool:
+    """The remembered response is compact JSON for an object."""
+    if not isinstance(value, str):
+        return False
+    try:
+        parsed = json.loads(value)
+    except json.JSONDecodeError:
+        return False
+    return isinstance(parsed, dict)
 
 
 class State:
@@ -599,6 +623,8 @@ class State:
                 "caller", "key", "method", "path", "body", "status", "response",
             }:
                 raise ValueError("an idempotency row has the wrong fields")
+            if not _digest_ok(row["body"]) or not _response_text_ok(row["response"]):
+                raise ValueError("an idempotency row has a bad digest or response")
             key = (row["caller"], row["key"])
             if key in self.idempotency:
                 raise ValueError("an idempotency key is duplicated")
@@ -607,7 +633,7 @@ class State:
                 "key": row["key"],
                 "method": row["method"],
                 "path": row["path"],
-                "body": row["body"],
+                "body": {"sha256": row["body"]["sha256"]},
                 "status": row["status"],
                 "response": row["response"],
             }
