@@ -36,3 +36,11 @@ Run the separate load case against a disposable service with
 `"$PYTHON" -B -m pytest -p no:cacheprovider -sv tests/load_check.py` (optionally with
 `BASE_URL` or `STAGE1_TEST_IMAGE` as above). This drives the 300-deployment, 3,000-release,
 600-advisory limits simultaneously and checks a plan for 180,000 open exposures.
+
+Run the full-quarter state-transfer case separately with
+`"$PYTHON" -B -m pytest -p no:cacheprovider -sv tests/transfer_check.py`. It drives
+54,000 acknowledged HTTP scans, imports the opaque export into reset state, and
+verifies current state and idempotent replies from across the quarter. It reports
+full response/upload times and checks the 1 s export and 10 s import limits.
+Include `tests/load_check.py` and `tests/transfer_check.py` explicitly when running
+the full acceptance suite; the default `tests` discovery excludes both scale checks.
