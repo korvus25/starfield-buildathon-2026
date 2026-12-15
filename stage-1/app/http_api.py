@@ -567,7 +567,7 @@ class Service:
             return None, _INVALID
         try:
             return json.loads(raw.decode("utf-8")), None
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        except (ValueError, RecursionError):
             return None, _INVALID
 
     def _object(self, raw: bytes):
