@@ -1,5 +1,6 @@
 """Verify acknowledged state with an abruptly terminated service and retained data."""
 
+import json
 import unittest
 
 from local_service import managed_service
@@ -46,8 +47,9 @@ class Stage1Restart(unittest.TestCase):
         self.assertEqual(self.request("/summary", 200, caller="ops"), summary)
         self.assertEqual(self.request("/exposures", 200, caller="ops"), exposures)
         self.request("/releases", 401, caller="feed", body=original, key="release-0")
-        self.assertEqual(self.request("/releases", 201, token=new_feed, body=original, key="release-0"),
-                         {"release": original})
+        reordered = json.dumps(original, sort_keys=True, indent=1).encode()
+        self.assertEqual(self.request("/releases", 201, token=new_feed,
+                                      raw=reordered, key="release-0"), {"release": original})
         self.assertEqual(self.request("/releases", 201, token=new_feed,
                                       body=release("2.500.0"), key="release-500"),
                          {"release": release("2.500.0")})
@@ -68,8 +70,9 @@ class Stage1Restart(unittest.TestCase):
         self.request("/_test/import", 204, body=saved)
         self.restart()
         self.assertEqual(self.request("/summary", 200, caller="ops")["day"], 8)
-        self.assertEqual(self.request("/releases", 201, caller="feed", body=old, key="same-key"),
-                         {"release": old})
+        reordered = json.dumps(old, sort_keys=True, indent=1).encode()
+        self.assertEqual(self.request("/releases", 201, caller="feed",
+                                      raw=reordered, key="same-key"), {"release": old})
         rejected = self.request("/deployments/d.2/scans", 409, caller="scanner",
                                 body=scan(8, widget="2.0.0"), key="displaced-release")
         self.assertEqual(rejected["error"]["code"], "unknown_release")

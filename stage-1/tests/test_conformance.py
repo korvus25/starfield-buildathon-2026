@@ -454,6 +454,23 @@ class Stage1Conformance(unittest.TestCase):
         self.assertEqual(after["last_scan_day"], 7)
         self.assertEqual([e["advisory_id"] for e in self.exposures(deployment_id="d.2")], ["C"])
 
+    def test_large_day_keeps_planning_and_day_arithmetic_exact(self):
+        self.releases("1.9.0", "1.10.0")
+        self.post_scan("d.2", 0, widget="1.9.0")
+        self.success("/advisories", 201, caller="feed", body=advisory())
+        day = 10**400
+        day += (-day) % 7  # The scanned deployment has a weekday-0 window.
+        request = {"day": day, "slots": 1}
+        expected = {"plan": {**request, "upgrades": [
+            {"deployment_id": "d.2", "package": "widget", "version": "1.10.0"},
+        ]}}
+        self.assertEqual(self.success("/plans", 201, caller="ops", body=request), expected)
+        self.assertEqual(self.success("/summary", 200, caller="ops"), {
+            "day": day, "open_exposures": 1, "overdue": 1, "exploited_open": 0, "risk": 900,
+        })
+        self.error("/plans", 409, "stale_time", caller="ops", body={"day": day - 1, "slots": 1},
+                   key="large-day-stale")
+
     def test_concurrent_retries_and_same_day_publication(self):
         body = release("1.9.0", 2)
         together = threading.Barrier(50)
