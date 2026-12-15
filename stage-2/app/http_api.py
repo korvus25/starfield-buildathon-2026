@@ -13,9 +13,10 @@ import threading
 import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
-from app.domain import IDENT, State, body_digest, is_int, valid_windows
-from app.versions import is_version, key as version_key
+from app.domain import IDENT, State, _package_rows, body_digest, is_int, valid_windows
+from app.versions import is_ecosystem, is_version, key as version_key
 
 SNAPSHOT_EVERY = 500
 MAX_BODY = 32 * 1024 * 1024
@@ -54,46 +55,66 @@ def _is_id(value) -> bool:
     return isinstance(value, str) and IDENT.fullmatch(value) is not None
 
 
-def _valid_version(value) -> bool:
-    return isinstance(value, str) and is_version(value)
+def _ecosystem(body: dict):
+    """Missing ecosystem is plain. A present non-ecosystem is invalid."""
+    if "ecosystem" not in body:
+        return "plain"
+    value = body["ecosystem"]
+    if not is_ecosystem(value):
+        return None
+    return value
 
 
-def _valid_range(item) -> bool:
+def _valid_version(value, ecosystem: str = "plain") -> bool:
+    return isinstance(value, str) and is_version(value, ecosystem)
+
+
+def _valid_range(item, ecosystem: str = "plain") -> bool:
     if not isinstance(item, dict) or set(item) != {"introduced", "fixed"}:
         return False
     introduced = item["introduced"]
     fixed = item["fixed"]
-    if introduced is not None and not _valid_version(introduced):
+    if introduced is not None and not _valid_version(introduced, ecosystem):
         return False
-    if fixed is not None and not _valid_version(fixed):
+    if fixed is not None and not _valid_version(fixed, ecosystem):
         return False
     if introduced is not None and fixed is not None:
-        if version_key(introduced) >= version_key(fixed):
+        if version_key(introduced, ecosystem) >= version_key(fixed, ecosystem):
             return False
     return True
 
 
+def _named_version(body: dict, *required: str) -> bool:
+    """A package version document. `ecosystem` is optional and defaults to plain."""
+    allowed = {"ecosystem", *required}
+    if set(body) - allowed or not set(required) <= set(body):
+        return False
+    ecosystem = _ecosystem(body)
+    if ecosystem is None or not _is_name(body["package"]) or not _valid_version(body["version"], ecosystem):
+        return False
+    return True
+
+
 def _release_ok(body: dict) -> bool:
-    return (
-        set(body) == {"package", "version", "day"}
-        and _is_name(body["package"])
-        and _valid_version(body["version"])
-        and is_int(body["day"], 0)
-    )
+    return _named_version(body, "package", "version", "day") and is_int(body["day"], 0)
 
 
 def _advisory_ok(body: dict) -> bool:
-    if set(body) != {
-        "advisory_id", "package", "ranges", "severity", "likelihood", "day",
-    }:
+    allowed = {
+        "advisory_id", "package", "ranges", "severity", "likelihood", "day", "ecosystem",
+    }
+    required = {"advisory_id", "package", "ranges", "severity", "likelihood", "day"}
+    if set(body) - allowed or not required <= set(body):
         return False
+    ecosystem = _ecosystem(body)
     ranges = body["ranges"]
     return (
-        _is_id(body["advisory_id"])
+        ecosystem is not None
+        and _is_id(body["advisory_id"])
         and _is_name(body["package"])
         and isinstance(ranges, list)
         and 1 <= len(ranges) <= 10
-        and all(_valid_range(item) for item in ranges)
+        and all(_valid_range(item, ecosystem) for item in ranges)
         and is_int(body["severity"], 0, 100)
         and is_int(body["likelihood"], 0, 1000)
         and is_int(body["day"], 0)
@@ -108,13 +129,36 @@ def _scan_ok(body: dict) -> bool:
         return False
     seen = set()
     for item in packages:
-        if not isinstance(item, dict) or set(item) != {"package", "version"}:
+        if not isinstance(item, dict):
             return False
+        allowed = {"package", "version", "ecosystem"}
+        if set(item) - allowed or not {"package", "version"} <= set(item):
+            return False
+        ecosystem = _ecosystem(item)
         name = item["package"]
-        if not _is_name(name) or not _valid_version(item["version"]) or name in seen:
+        identity = (ecosystem, name)
+        if (
+            ecosystem is None
+            or not _is_name(name)
+            or not _valid_version(item["version"], ecosystem)
+            or identity in seen
+        ):
             return False
-        seen.add(name)
+        seen.add(identity)
     return True
+
+
+def _yank_ok(body: dict) -> bool:
+    return _release_ok(body)
+
+
+def _freeze_ok(body: dict) -> bool:
+    if set(body) != {"deployment_id", "from", "until", "day"}:
+        return False
+    if not _is_id(body["deployment_id"]) or not is_int(body["day"], 0):
+        return False
+    start, end = body["from"], body["until"]
+    return is_int(start, body["day"]) and is_int(end, start)
 
 
 def _change_ok(body: dict) -> bool:
@@ -186,6 +230,8 @@ class Service:
     def _route(self, method, path, query, headers, raw):
         if method == "GET" and path == "/health":
             return 200, dict(_HEALTH)
+        if method == "GET" and path == "/dashboard":
+            return _dashboard()
         if path.startswith("/_test/"):
             return self._test(method, path, raw)
         caller = self._caller(headers)
@@ -216,6 +262,8 @@ class Service:
             "changes": _change_ok,
             "tokens": _token_ok,
             "plans": _plan_ok,
+            "yanks": _yank_ok,
+            "freezes": _freeze_ok,
         }
         return self._mutate(caller, path, raw, headers, validators[name], name, arg)
 
@@ -288,20 +336,28 @@ class Service:
             return self._change(caller, key, path, body, arg)
         if name == "tokens":
             return self._token(caller, key, path, body)
+        if name == "yanks":
+            return self._yank(caller, key, path, body)
+        if name == "freezes":
+            return self._freeze(caller, key, path, body)
         return self._plan(caller, key, path, body)
 
     def _release(self, caller, key, path, body):
         package = body["package"]
         version = body["version"]
-        if self.state.released(package, version):
+        ecosystem = _ecosystem(body)
+        if self.state.released(package, version, ecosystem):
             return self._refuse(
                 caller, key, path, body, 409, "already_released",
                 "That package version is already released.",
             )
-        response = {"release": {"package": package, "version": version, "day": body["day"]}}
+        response = {"release": {
+            "ecosystem": ecosystem, "package": package, "version": version, "day": body["day"],
+        }}
         return self._accept(caller, key, path, body, 201, response, {
             "type": "release",
             "day": body["day"],
+            "ecosystem": ecosystem,
             "package": package,
             "version": version,
         })
@@ -313,8 +369,10 @@ class Service:
                 caller, key, path, body, 409, "already_exists",
                 "That advisory already exists.",
             )
+        ecosystem = _ecosystem(body)
         response = {"advisory": {
             "advisory_id": advisory_id,
+            "ecosystem": ecosystem,
             "package": body["package"],
             "ranges": [
                 {"introduced": item["introduced"], "fixed": item["fixed"]}
@@ -328,6 +386,7 @@ class Service:
         return self._accept(caller, key, path, body, 201, response, {
             "type": "advisory",
             "day": body["day"],
+            "ecosystem": ecosystem,
             "advisory_id": advisory_id,
             "package": body["package"],
             "ranges": response["advisory"]["ranges"],
@@ -351,47 +410,46 @@ class Service:
         })
 
     def _scan(self, caller, key, path, body, deployment_id):
+        recorded = []
         for item in body["packages"]:
-            if not self.state.released(item["package"], item["version"]):
+            ecosystem = _ecosystem(item)
+            if not self.state.released(item["package"], item["version"], ecosystem):
                 return self._refuse(
                     caller, key, path, body, 409, "unknown_release",
                     "That package version has not been released.",
                 )
-        packages = [
-            {"package": item["package"], "version": item["version"]}
-            for item in body["packages"]
-        ]
+            recorded.append({
+                "ecosystem": ecosystem,
+                "package": item["package"],
+                "version": item["version"],
+            })
         current = self.state.deployments[deployment_id]
-        ordered = sorted(packages, key=lambda item: item["package"])
+        mapping = {
+            (item["ecosystem"], item["package"]): item["version"] for item in recorded
+        }
         response = {"deployment": {
             "deployment_id": deployment_id,
             "team_id": current["team_id"],
             "criticality": current["criticality"],
             "windows": list(current["windows"]),
-            "packages": ordered,
+            "packages": _package_rows(mapping),
             "last_scan_day": body["day"],
         }}
         return self._accept(caller, key, path, body, 200, response, {
             "type": "scan",
             "day": body["day"],
             "deployment_id": deployment_id,
-            "packages": packages,
+            "packages": recorded,
         })
 
     def _change(self, caller, key, path, body, deployment_id):
-        current = self.state.deployments[deployment_id]
+        current = self.state.deployment_view(deployment_id)
         criticality = body.get("criticality", current["criticality"])
         windows = body.get("windows", current["windows"])
         response = {"deployment": {
-            "deployment_id": deployment_id,
-            "team_id": current["team_id"],
+            **current,
             "criticality": criticality,
             "windows": list(windows),
-            "packages": [
-                {"package": name, "version": current["packages"][name]}
-                for name in sorted(current["packages"])
-            ],
-            "last_scan_day": current["last_scan_day"],
         }}
         event = {
             "type": "change",
@@ -441,6 +499,7 @@ class Service:
         upgrades = [
             {
                 "deployment_id": item["deployment_id"],
+                "ecosystem": item.get("ecosystem", "plain"),
                 "package": item["package"],
                 "version": item["version"],
             }
@@ -452,6 +511,57 @@ class Service:
             "day": day,
             "slots": slots,
             "upgrades": upgrades,
+        })
+
+    def _yank(self, caller, key, path, body):
+        ecosystem = _ecosystem(body)
+        stored = self.state.stored_release(body["package"], body["version"], ecosystem)
+        if stored is None:
+            return self._refuse(
+                caller, key, path, body, 409, "unknown_release",
+                "That package version has not been released.",
+            )
+        pkg = (ecosystem, body["package"])
+        if stored in self.state.yanked.get(pkg, ()):
+            return self._refuse(
+                caller, key, path, body, 409, "already_yanked",
+                "That release is already yanked.",
+            )
+        response = {"yank": {
+            "ecosystem": ecosystem,
+            "package": body["package"],
+            "version": stored,
+            "day": body["day"],
+        }}
+        return self._accept(caller, key, path, body, 200, response, {
+            "type": "yank",
+            "day": body["day"],
+            "ecosystem": ecosystem,
+            "package": body["package"],
+            "version": stored,
+        })
+
+    def _freeze(self, caller, key, path, body):
+        deployment = self.state.deployments.get(body["deployment_id"])
+        if deployment is None or (
+            caller.kind == "team" and deployment["team_id"] != caller.team_id
+        ):
+            return self._refuse(
+                caller, key, path, body, 404, "not_found",
+                "That deployment was not found.",
+            )
+        response = {"freeze": {
+            "deployment_id": body["deployment_id"],
+            "from": body["from"],
+            "until": body["until"],
+            "day": body["day"],
+        }}
+        return self._accept(caller, key, path, body, 201, response, {
+            "type": "freeze",
+            "day": body["day"],
+            "deployment_id": body["deployment_id"],
+            "from": body["from"],
+            "until": body["until"],
         })
 
     def _exposures(self, query, caller):
@@ -473,6 +583,9 @@ class Service:
             if len(parts) != 2 or any(IDENT.fullmatch(part) is None for part in parts):
                 return _INVALID
             after = (parts[0], parts[1])
+        ecosystem = params.get("ecosystem")
+        if ecosystem is not None and not is_ecosystem(ecosystem):
+            return _INVALID
         team_id = caller.team_id
         deployment_id = params.get("deployment_id")
         if deployment_id is not None:
@@ -482,6 +595,8 @@ class Service:
         rows = []
         for exposure in self.state.exposures.values():
             if deployment_id is not None and exposure["deployment_id"] != deployment_id:
+                continue
+            if ecosystem is not None and exposure["ecosystem"] != ecosystem:
                 continue
             owner = self.state.deployments[exposure["deployment_id"]]["team_id"]
             if team_id is not None and owner != team_id:
@@ -616,7 +731,7 @@ def _query(query: str) -> dict:
     pairs = urllib.parse.parse_qsl(query, keep_blank_values=True, separator="&")
     found = {}
     for name, value in pairs:
-        if name not in {"deployment_id", "limit", "after"} or name in found:
+        if name not in {"deployment_id", "limit", "after", "ecosystem"} or name in found:
             raise ValueError(name)
         found[name] = value
     return found
@@ -633,6 +748,8 @@ _ROUTES = (
     ("GET", re.compile(rf"/deployments/({_ID})\Z"), "deployment"),
     ("GET", re.compile(r"/exposures\Z"), "exposures"),
     ("POST", re.compile(r"/plans\Z"), "plans"),
+    ("POST", re.compile(r"/yanks\Z"), "yanks"),
+    ("POST", re.compile(r"/freezes\Z"), "freezes"),
     ("GET", re.compile(r"/summary\Z"), "summary"),
 )
 
@@ -647,6 +764,8 @@ _PERMISSIONS = {
     "deployment": frozenset({"ops", "team"}),
     "exposures": frozenset({"ops", "team"}),
     "plans": frozenset({"ops"}),
+    "yanks": frozenset({"feed"}),
+    "freezes": frozenset({"ops", "team"}),
     "summary": frozenset({"ops"}),
 }
 
@@ -688,14 +807,28 @@ def _read_body(handler: BaseHTTPRequestHandler, limit: int):
     return handler.rfile.read(length)
 
 
+def _dashboard():
+    """The operations page. NOVA owns the file; this route only serves it."""
+    path = Path(__file__).with_name("dashboard.html")
+    try:
+        return 200, path.read_bytes()
+    except OSError:
+        return _NOT_FOUND
+
+
 def _reply(handler: BaseHTTPRequestHandler, status: int, payload) -> None:
     if status == 204:
         body = b""
+        content_type = None
+    elif isinstance(payload, (bytes, bytearray)):
+        body = bytes(payload)
+        content_type = "text/html; charset=utf-8"
     else:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        content_type = "application/json"
     handler.send_response(status)
-    if status != 204:
-        handler.send_header("Content-Type", "application/json")
+    if content_type is not None:
+        handler.send_header("Content-Type", content_type)
     handler.send_header("Content-Length", str(len(body)))
     handler.send_header("Connection", "close")
     handler.end_headers()

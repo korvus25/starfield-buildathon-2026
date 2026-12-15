@@ -1,7 +1,8 @@
-"""Domain state for the stage-1 exposure service.
+"""Domain state for the stage-2 exposure service.
 
-`State` is the in-memory record the planner reads. `apply` folds one journal
-event and is deterministic: a plan event already carries its upgrades.
+`State` is the in-memory record the planner reads. Package maps use
+`(ecosystem, name)` keys. `apply` folds one journal event and is deterministic:
+a plan event already carries its upgrades.
 """
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ import hashlib
 import json
 import re
 
-from app.versions import affected, is_version, key as version_key
+from app.versions import affected, is_ecosystem, is_version, key as version_key, same
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 IDENT = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
@@ -17,10 +18,11 @@ IDENT = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 _RESET_FIELDS = frozenset({
     "teams", "deployments", "feed_token", "scanner_token", "ops_token",
 })
-_STATE_FIELDS = frozenset({
+_STAGE1_FIELDS = frozenset({
     "highest_day", "tokens", "deployments", "releases", "advisories",
     "exposures", "plans", "idempotency",
 })
+_STATE_FIELDS = _STAGE1_FIELDS | {"schema", "yanked", "freezes"}
 
 
 def is_int(value, low=None, high=None) -> bool:
@@ -117,6 +119,46 @@ def _normalize_idem(row: dict) -> dict:
     }
 
 
+def _ecosystem(value: dict) -> str:
+    """Missing ecosystem is plain. Any other value is refused."""
+    if "ecosystem" not in value:
+        return "plain"
+    ecosystem = value["ecosystem"]
+    if not is_ecosystem(ecosystem):
+        raise ValueError("ecosystem is not an ecosystem")
+    return ecosystem
+
+
+def package_key(ecosystem: str, name: str) -> tuple[str, str]:
+    return (ecosystem, name)
+
+
+def package_text(ecosystem: str, name: str) -> str:
+    """JSON key for a package. Names never contain `/`."""
+    return f"{ecosystem}/{name}"
+
+
+def parse_package_text(text: str) -> tuple[str, str]:
+    ecosystem, separator, name = text.partition("/")
+    if (
+        separator != "/"
+        or "/" in name
+        or not is_ecosystem(ecosystem)
+        or NAME.fullmatch(name) is None
+    ):
+        raise ValueError("a package key is not ecosystem/name")
+    return ecosystem, name
+
+
+def _package_rows(packages: dict) -> list[dict]:
+    rows = [
+        {"ecosystem": ecosystem, "package": name, "version": version}
+        for (ecosystem, name), version in packages.items()
+    ]
+    rows.sort(key=lambda row: (row["ecosystem"], row["package"]))
+    return rows
+
+
 class State:
     """Fleet, catalogue, open exposures, plans, tokens, and retry records."""
 
@@ -124,9 +166,11 @@ class State:
         self.highest_day = 0
         self.tokens: dict[str, dict] = {}
         self.deployments: dict[str, dict] = {}
-        self.releases: dict[str, list] = {}
+        self.releases: dict[tuple[str, str], list] = {}
+        self.yanked: dict[tuple[str, str], set[str]] = {}
+        self.freezes: dict[str, list[tuple[int, int]]] = {}
         self.advisories: dict[str, dict] = {}
-        self.advisories_by_package: dict[str, list] = {}
+        self.advisories_by_package: dict[tuple[str, str], list] = {}
         self.exposures: dict[tuple[str, str], dict] = {}
         self.plans: dict[int, dict] = {}
         self.idempotency: dict[tuple[str, str], dict] = {}
@@ -146,15 +190,31 @@ class State:
         scope = f"team:{team_id}"
         return any(record["caller"] == scope for record in self.tokens.values())
 
-    def released(self, package: str, version: str) -> bool:
-        return version in self.releases.get(package, ())
+    def released(self, name: str, version: str, ecosystem: str = "plain") -> bool:
+        """True when this package already has the same version, in its own order."""
+        return self.stored_release(name, version, ecosystem) is not None
+
+    def stored_release(self, name: str, version: str, ecosystem: str = "plain") -> str | None:
+        """The text this release was given, when `version` is the same version."""
+        for text in self.releases.get((ecosystem, name), ()):
+            if same(version, text, ecosystem):
+                return text
+        return None
+
+    def installable(self, pkg: tuple[str, str]) -> list[str]:
+        """Releases of `pkg` that are not yanked, ascending by that ecosystem's order."""
+        yanked = self.yanked.get(pkg, ())
+        return [text for text in self.releases.get(pkg, ()) if text not in yanked]
+
+    def frozen(self, deployment_id: str, day: int) -> bool:
+        """True when `day` lies inside any freeze of this deployment."""
+        return any(
+            start <= day <= end for start, end in self.freezes.get(deployment_id, ())
+        )
 
     def deployment_view(self, deployment_id: str) -> dict:
         deployment = self.deployments[deployment_id]
-        packages = [
-            {"package": name, "version": deployment["packages"][name]}
-            for name in sorted(deployment["packages"])
-        ]
+        packages = _package_rows(deployment["packages"])
         return {
             "deployment_id": deployment["deployment_id"],
             "team_id": deployment["team_id"],
@@ -168,6 +228,7 @@ class State:
         advisory = self.advisories[advisory_id]
         return {
             "advisory_id": advisory["advisory_id"],
+            "ecosystem": advisory["ecosystem"],
             "package": advisory["package"],
             "ranges": [_copy_range(item) for item in advisory["ranges"]],
             "severity": advisory["severity"],
@@ -179,11 +240,13 @@ class State:
     def exposure_view(self, exposure: dict) -> dict:
         deployment = self.deployments[exposure["deployment_id"]]
         advisory = self.advisories[exposure["advisory_id"]]
+        ecosystem = exposure["ecosystem"]
         return {
             "deployment_id": exposure["deployment_id"],
             "advisory_id": exposure["advisory_id"],
+            "ecosystem": ecosystem,
             "package": exposure["package"],
-            "version": deployment["packages"][exposure["package"]],
+            "version": deployment["packages"][(ecosystem, exposure["package"])],
             "opened_day": exposure["opened_day"],
             "fix_by": exposure["fix_by"],
             "exploited": advisory["exploited_day"] is not None,
@@ -236,6 +299,10 @@ class State:
             self._apply_token(event)
         elif kind == "plan":
             self._apply_plan(event)
+        elif kind == "yank":
+            self._apply_yank(event)
+        elif kind == "freeze":
+            self._apply_freeze(event)
         else:
             raise ValueError(f"unknown event type: {kind}")
         self._remember(event["idem"])
@@ -246,6 +313,7 @@ class State:
     def to_dict(self) -> dict:
         """JSON-ready snapshot. Tuple keys are expanded; the planner index is rebuilt."""
         return {
+            "schema": 2,
             "highest_day": self.highest_day,
             "tokens": [
                 {
@@ -261,13 +329,31 @@ class State:
                     "team_id": deployment["team_id"],
                     "criticality": deployment["criticality"],
                     "windows": list(deployment["windows"]),
-                    "packages": dict(deployment["packages"]),
+                    "packages": {
+                        package_text(ecosystem, name): version
+                        for (ecosystem, name), version in deployment["packages"].items()
+                    },
                     "last_scan_day": deployment["last_scan_day"],
                 }
                 for deployment_id, deployment in self.deployments.items()
             },
             "releases": {
-                package: list(versions) for package, versions in self.releases.items()
+                package_text(ecosystem, name): list(versions)
+                for (ecosystem, name), versions in self.releases.items()
+            },
+            "yanked": {
+                package_text(ecosystem, name): sorted(
+                    texts, key=lambda text, eco=ecosystem: version_key(text, eco),
+                )
+                for (ecosystem, name), texts in self.yanked.items()
+                if texts
+            },
+            "freezes": {
+                deployment_id: [
+                    {"from": start, "until": end} for start, end in spans
+                ]
+                for deployment_id, spans in self.freezes.items()
+                if spans
             },
             "advisories": {
                 advisory_id: self.advisory_view(advisory_id)
@@ -277,6 +363,7 @@ class State:
                 {
                     "deployment_id": exposure["deployment_id"],
                     "advisory_id": exposure["advisory_id"],
+                    "ecosystem": exposure["ecosystem"],
                     "package": exposure["package"],
                     "opened_day": exposure["opened_day"],
                     "fix_by": exposure["fix_by"],
@@ -290,6 +377,7 @@ class State:
                     "upgrades": [
                         {
                             "deployment_id": item["deployment_id"],
+                            "ecosystem": item["ecosystem"],
                             "package": item["package"],
                             "version": item["version"],
                         }
@@ -314,19 +402,43 @@ class State:
 
     @classmethod
     def from_dict(cls, data: dict) -> "State":
-        """Restore `to_dict()` after a JSON round trip. Raises ValueError if it is not ours."""
-        if not isinstance(data, dict) or set(data) != _STATE_FIELDS:
+        """Restore `to_dict()` after a JSON round trip. A document without schema is stage 1."""
+        if not isinstance(data, dict):
+            raise ValueError("state document has the wrong fields")
+        if "schema" not in data:
+            if set(data) != _STAGE1_FIELDS:
+                raise ValueError("state document has the wrong fields")
+            return cls._from_stage1(data)
+        if data.get("schema") != 2 or set(data) != _STATE_FIELDS:
             raise ValueError("state document has the wrong fields")
         state = cls()
         if not is_int(data["highest_day"], 0):
             raise ValueError("highest_day is not a valid day")
         state.highest_day = data["highest_day"]
         state._load_tokens(data["tokens"])
-        state._load_deployments(data["deployments"])
-        state._load_releases(data["releases"])
-        state._load_advisories(data["advisories"])
-        state._load_exposures(data["exposures"])
-        state._load_plans(data["plans"])
+        state._load_deployments(data["deployments"], migrated=False)
+        state._load_releases(data["releases"], migrated=False)
+        state._load_yanked(data["yanked"])
+        state._load_freezes(data["freezes"])
+        state._load_advisories(data["advisories"], migrated=False)
+        state._load_exposures(data["exposures"], migrated=False)
+        state._load_plans(data["plans"], migrated=False)
+        state._load_idempotency(data["idempotency"])
+        return state
+
+    @classmethod
+    def _from_stage1(cls, data: dict) -> "State":
+        """Every stage-1 package is plain. There are no yanks and no freezes."""
+        state = cls()
+        if not is_int(data["highest_day"], 0):
+            raise ValueError("highest_day is not a valid day")
+        state.highest_day = data["highest_day"]
+        state._load_tokens(data["tokens"])
+        state._load_deployments(data["deployments"], migrated=True)
+        state._load_releases(data["releases"], migrated=True)
+        state._load_advisories(data["advisories"], migrated=True)
+        state._load_exposures(data["exposures"], migrated=True)
+        state._load_plans(data["plans"], migrated=True)
         state._load_idempotency(data["idempotency"])
         return state
 
@@ -415,13 +527,26 @@ class State:
         self.idempotency[(record["caller"], record["key"])] = record
 
     def _apply_release(self, event: dict) -> None:
-        versions = self.releases.setdefault(event["package"], [])
+        ecosystem = _ecosystem(event)
+        pkg = (ecosystem, event["package"])
+        versions = self.releases.setdefault(pkg, [])
         versions.append(event["version"])
-        versions.sort(key=version_key)
+        versions.sort(key=lambda text: version_key(text, ecosystem))
+
+    def _apply_yank(self, event: dict) -> None:
+        ecosystem = _ecosystem(event)
+        self.yanked.setdefault((ecosystem, event["package"]), set()).add(event["version"])
+
+    def _apply_freeze(self, event: dict) -> None:
+        self.freezes.setdefault(event["deployment_id"], []).append(
+            (event["from"], event["until"]),
+        )
 
     def _apply_advisory(self, event: dict) -> None:
+        ecosystem = _ecosystem(event)
         advisory = {
             "advisory_id": event["advisory_id"],
+            "ecosystem": ecosystem,
             "package": event["package"],
             "ranges": [_copy_range(item) for item in event["ranges"]],
             "severity": event["severity"],
@@ -430,12 +555,13 @@ class State:
             "exploited_day": None,
         }
         self.advisories[advisory["advisory_id"]] = advisory
-        self.advisories_by_package.setdefault(advisory["package"], []).append(
+        self.advisories_by_package.setdefault((ecosystem, advisory["package"]), []).append(
             advisory["advisory_id"],
         )
+        pkg = (ecosystem, advisory["package"])
         for deployment_id, deployment in self.deployments.items():
-            version = deployment["packages"].get(advisory["package"])
-            if version is not None and affected(version, advisory["ranges"]):
+            version = deployment["packages"].get(pkg)
+            if version is not None and affected(version, advisory["ranges"], ecosystem):
                 self._open(deployment_id, advisory, event["day"])
 
     def _apply_exploited(self, event: dict) -> None:
@@ -444,7 +570,7 @@ class State:
     def _apply_scan(self, event: dict) -> None:
         deployment = self.deployments[event["deployment_id"]]
         deployment["packages"] = {
-            item["package"]: item["version"] for item in event["packages"]
+            (_ecosystem(item), item["package"]): item["version"] for item in event["packages"]
         }
         deployment["last_scan_day"] = event["day"]
         self._reconcile(event["deployment_id"], event["day"])
@@ -471,6 +597,7 @@ class State:
             "upgrades": [
                 {
                     "deployment_id": item["deployment_id"],
+                    "ecosystem": item.get("ecosystem", "plain"),
                     "package": item["package"],
                     "version": item["version"],
                 }
@@ -485,6 +612,7 @@ class State:
         self.exposures[key] = {
             "deployment_id": deployment_id,
             "advisory_id": advisory["advisory_id"],
+            "ecosystem": advisory["ecosystem"],
             "package": advisory["package"],
             "opened_day": day,
             "fix_by": fix_by(day, advisory["severity"]),
@@ -497,18 +625,19 @@ class State:
             if key[0] != deployment_id:
                 continue
             exposure = self.exposures[key]
-            version = packages.get(exposure["package"])
+            pkg = (exposure["ecosystem"], exposure["package"])
+            version = packages.get(pkg)
             advisory = self.advisories.get(exposure["advisory_id"])
             if (
                 version is None
                 or advisory is None
-                or not affected(version, advisory["ranges"])
+                or not affected(version, advisory["ranges"], exposure["ecosystem"])
             ):
                 del self.exposures[key]
-        for package, version in packages.items():
-            for advisory_id in self.advisories_by_package.get(package, ()):
+        for (ecosystem, name), version in packages.items():
+            for advisory_id in self.advisories_by_package.get((ecosystem, name), ()):
                 advisory = self.advisories[advisory_id]
-                if affected(version, advisory["ranges"]):
+                if affected(version, advisory["ranges"], ecosystem):
                     self._open(deployment_id, advisory, day)
 
     def _load_tokens(self, rows) -> None:
@@ -528,7 +657,7 @@ class State:
                 raise ValueError("token active is not a boolean")
             self.tokens[token] = {"token": token, "caller": caller, "active": active}
 
-    def _load_deployments(self, rows) -> None:
+    def _load_deployments(self, rows, *, migrated: bool) -> None:
         if not isinstance(rows, dict):
             raise ValueError("deployments is not an object")
         for deployment_id, row in rows.items():
@@ -545,14 +674,21 @@ class State:
             if not isinstance(packages, dict):
                 raise ValueError("deployment packages is not an object")
             cleaned = {}
-            for name, version in packages.items():
-                if (
-                    not isinstance(name, str)
-                    or not isinstance(version, str)
-                    or not is_version(version)
-                ):
+            for key, version in packages.items():
+                if not isinstance(key, str) or not isinstance(version, str):
                     raise ValueError("a deployment package is not a released version")
-                cleaned[name] = version
+                if migrated:
+                    if NAME.fullmatch(key) is None or not is_version(version, "plain"):
+                        raise ValueError("a deployment package is not a released version")
+                    pkg = ("plain", key)
+                else:
+                    ecosystem, name = parse_package_text(key)
+                    if not is_version(version, ecosystem):
+                        raise ValueError("a deployment package is not a released version")
+                    pkg = (ecosystem, name)
+                if pkg in cleaned:
+                    raise ValueError("a deployment package is duplicated")
+                cleaned[pkg] = version
             last = row["last_scan_day"]
             if last is not None and not is_int(last, 0):
                 raise ValueError("last_scan_day is not a day")
@@ -565,22 +701,71 @@ class State:
                 "last_scan_day": last,
             }
 
-    def _load_releases(self, rows) -> None:
+    def _load_releases(self, rows, *, migrated: bool) -> None:
         if not isinstance(rows, dict):
             raise ValueError("releases is not an object")
-        for package, versions in rows.items():
-            if not isinstance(versions, list):
+        for key, versions in rows.items():
+            if not isinstance(key, str) or not isinstance(versions, list):
                 raise ValueError("a release list is not a list")
-            self.releases[package] = list(versions)
+            if migrated:
+                if NAME.fullmatch(key) is None:
+                    raise ValueError("a release package is not a name")
+                ecosystem, name = "plain", key
+            else:
+                ecosystem, name = parse_package_text(key)
+            texts = []
+            for version in versions:
+                if not isinstance(version, str) or not is_version(version, ecosystem):
+                    raise ValueError("a release is not a version")
+                texts.append(version)
+            texts.sort(key=lambda text: version_key(text, ecosystem))
+            self.releases[(ecosystem, name)] = texts
 
-    def _load_advisories(self, rows) -> None:
+    def _load_yanked(self, rows) -> None:
+        if not isinstance(rows, dict):
+            raise ValueError("yanked is not an object")
+        for key, versions in rows.items():
+            if not isinstance(key, str) or not isinstance(versions, list):
+                raise ValueError("a yank list is not a list")
+            ecosystem, name = parse_package_text(key)
+            pkg = (ecosystem, name)
+            released = self.releases.get(pkg, ())
+            yanked = set()
+            for version in versions:
+                if not isinstance(version, str) or version not in released or version in yanked:
+                    raise ValueError("a yank is not a stored release")
+                yanked.add(version)
+            if yanked:
+                self.yanked[pkg] = yanked
+
+    def _load_freezes(self, rows) -> None:
+        if not isinstance(rows, dict):
+            raise ValueError("freezes is not an object")
+        for deployment_id, spans in rows.items():
+            if deployment_id not in self.deployments or not isinstance(spans, list):
+                raise ValueError("a freeze deployment is unknown")
+            cleaned = []
+            for span in spans:
+                if not isinstance(span, dict) or set(span) != {"from", "until"}:
+                    raise ValueError("a freeze has the wrong fields")
+                start, end = span["from"], span["until"]
+                if not is_int(start, 0) or not is_int(end, start):
+                    raise ValueError("a freeze range is not days")
+                cleaned.append((start, end))
+            if cleaned:
+                self.freezes[deployment_id] = cleaned
+
+    def _load_advisories(self, rows, *, migrated: bool) -> None:
         if not isinstance(rows, dict):
             raise ValueError("advisories is not an object")
         for advisory_id, row in rows.items():
-            if not isinstance(row, dict) or set(row) != {
+            expected = {
                 "advisory_id", "package", "ranges", "severity", "likelihood",
                 "published_day", "exploited_day",
-            }:
+            }
+            if not migrated:
+                expected = expected | {"ecosystem"}
+            if not isinstance(row, dict) or set(row) != expected:
                 raise ValueError("an advisory has the wrong fields")
             if row["advisory_id"] != advisory_id:
                 raise ValueError("advisory_id does not match its key")
@@ -588,8 +773,12 @@ class State:
             if exploited is not None and not is_int(exploited, 0):
                 raise ValueError("exploited_day is not a day")
             ranges = [_copy_range(item) for item in row["ranges"]]
+            ecosystem = "plain" if migrated else row["ecosystem"]
+            if not is_ecosystem(ecosystem) or NAME.fullmatch(row["package"]) is None:
+                raise ValueError("an advisory package is not a package")
             self.advisories[advisory_id] = {
                 "advisory_id": advisory_id,
+                "ecosystem": ecosystem,
                 "package": row["package"],
                 "ranges": ranges,
                 "severity": row["severity"],
@@ -597,28 +786,37 @@ class State:
                 "published_day": row["published_day"],
                 "exploited_day": exploited,
             }
-            self.advisories_by_package.setdefault(row["package"], []).append(advisory_id)
+            self.advisories_by_package.setdefault((ecosystem, row["package"]), []).append(
+                advisory_id,
+            )
 
-    def _load_exposures(self, rows) -> None:
+    def _load_exposures(self, rows, *, migrated: bool) -> None:
         if not isinstance(rows, list):
             raise ValueError("exposures is not a list")
         for row in rows:
-            if not isinstance(row, dict) or set(row) != {
+            expected = {
                 "deployment_id", "advisory_id", "package", "opened_day", "fix_by",
-            }:
+            }
+            if not migrated:
+                expected = expected | {"ecosystem"}
+            if not isinstance(row, dict) or set(row) != expected:
                 raise ValueError("an exposure has the wrong fields")
             key = (row["deployment_id"], row["advisory_id"])
             if key in self.exposures:
                 raise ValueError("an exposure is duplicated")
+            ecosystem = "plain" if migrated else row["ecosystem"]
+            if not is_ecosystem(ecosystem):
+                raise ValueError("an exposure ecosystem is not an ecosystem")
             self.exposures[key] = {
                 "deployment_id": row["deployment_id"],
                 "advisory_id": row["advisory_id"],
+                "ecosystem": ecosystem,
                 "package": row["package"],
                 "opened_day": row["opened_day"],
                 "fix_by": row["fix_by"],
             }
 
-    def _load_plans(self, rows) -> None:
+    def _load_plans(self, rows, *, migrated: bool) -> None:
         if not isinstance(rows, dict):
             raise ValueError("plans is not an object")
         for day_key, row in rows.items():
@@ -635,6 +833,7 @@ class State:
                 "upgrades": [
                     {
                         "deployment_id": item["deployment_id"],
+                        "ecosystem": "plain" if migrated else item["ecosystem"],
                         "package": item["package"],
                         "version": item["version"],
                     }
