@@ -128,11 +128,17 @@ def _crane(text: str):
 _RULES = {"plain": _plain, "wren": _wren, "heron": _heron, "crane": _crane}
 
 
-@functools.lru_cache(maxsize=262144)
-def _parse(text: str, ecosystem: str):
-    if len(text) > LONGEST:
-        return None
+# A worst-case crane key holds about 4 KB, so the cache stays near 128 MiB at most.
+@functools.lru_cache(maxsize=32768)
+def _cached(text: str, ecosystem: str):
     return _RULES[ecosystem](text)
+
+
+def _parse(text, ecosystem):
+    """Key of `text`, or None. Overlong text never reaches the cache."""
+    if not isinstance(text, str) or len(text) > LONGEST or not is_ecosystem(ecosystem):
+        return None
+    return _cached(text, ecosystem)
 
 
 def is_ecosystem(value) -> bool:
@@ -140,12 +146,12 @@ def is_ecosystem(value) -> bool:
 
 
 def is_version(text, ecosystem: str = "plain") -> bool:
-    return isinstance(text, str) and is_ecosystem(ecosystem) and _parse(text, ecosystem) is not None
+    return _parse(text, ecosystem) is not None
 
 
 def key(text: str, ecosystem: str = "plain"):
     """Sort key of a valid version. Raises ValueError for anything else."""
-    parsed = _parse(text, ecosystem) if isinstance(text, str) and is_ecosystem(ecosystem) else None
+    parsed = _parse(text, ecosystem)
     if parsed is None:
         raise ValueError(f"not a {ecosystem} version: {text!r}")
     return parsed
