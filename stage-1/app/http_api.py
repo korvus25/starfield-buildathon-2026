@@ -7,7 +7,6 @@ repeated-key check is journaled before the response is sent.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import threading
@@ -15,7 +14,7 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from app.domain import IDENT, State, is_int, valid_windows
+from app.domain import IDENT, State, body_digest, is_int, valid_windows
 from app.versions import is_version, key as version_key
 
 SNAPSHOT_EVERY = 500
@@ -528,7 +527,7 @@ class Service:
         if (
             record["path"] != path
             or record["method"] != "POST"
-            or record["body"] != _body_digest(body)
+            or record["body"] != body_digest(body)
         ):
             return _fail(
                 409, "idempotency_key_reuse",
@@ -580,21 +579,13 @@ class Service:
         return value, None
 
 
-def _body_digest(body) -> dict:
-    """SHA-256 of the parsed body. Key order does not change the digest."""
-    encoded = json.dumps(
-        body, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
-    ).encode("utf-8")
-    return {"sha256": hashlib.sha256(encoded).hexdigest()}
-
-
 def _record(caller, key, path, body, status, response) -> dict:
     return {
         "caller": caller.scope,
         "key": key,
         "method": "POST",
         "path": path,
-        "body": _body_digest(body),
+        "body": body_digest(body),
         "status": status,
         "response": json.dumps(response, separators=(",", ":"), ensure_ascii=False),
     }

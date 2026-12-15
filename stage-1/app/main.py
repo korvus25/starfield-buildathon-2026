@@ -6,6 +6,10 @@ Loads the store, replays the current generation's journal, and serves HTTP.
 from __future__ import annotations
 
 import os
+import sys
+
+# Days are exact integers of any size. The default JSON limit rejects them.
+sys.set_int_max_str_digits(0)
 
 from app.domain import State
 from app.http_api import Service, serve

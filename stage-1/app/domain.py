@@ -5,6 +5,7 @@ event and is deterministic: a plan event already carries its upgrades.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 
@@ -60,6 +61,14 @@ def _copy_range(item: dict) -> dict:
     return {"introduced": item["introduced"], "fixed": item["fixed"]}
 
 
+def body_digest(body) -> dict:
+    """SHA-256 of the parsed body. Key order does not change the digest."""
+    encoded = json.dumps(
+        body, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    ).encode("utf-8")
+    return {"sha256": hashlib.sha256(encoded).hexdigest()}
+
+
 def _digest_ok(value) -> bool:
     """A body digest is only `{"sha256": "<64 lowercase hex>"}`."""
     if not isinstance(value, dict) or set(value) != {"sha256"}:
@@ -72,15 +81,44 @@ def _digest_ok(value) -> bool:
     )
 
 
-def _response_text_ok(value) -> bool:
-    """The remembered response is compact JSON for an object."""
-    if not isinstance(value, str):
-        return False
-    try:
-        parsed = json.loads(value)
-    except json.JSONDecodeError:
-        return False
-    return isinstance(parsed, dict)
+def _response_text(value) -> str:
+    """Keep compact JSON, or serialize a legacy response object."""
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+        except json.JSONDecodeError:
+            parsed = None
+        if not isinstance(parsed, dict):
+            raise ValueError("an idempotency response is not an object")
+        return value
+    if isinstance(value, dict):
+        return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+    raise ValueError("an idempotency response is not an object")
+
+
+def _stored_body(value) -> dict:
+    """Keep a digest. A legacy record still holds the request, so hash it."""
+    if _digest_ok(value):
+        return {"sha256": value["sha256"]}
+    if isinstance(value, dict):
+        return body_digest(value)
+    raise ValueError("an idempotency body is not a request or a digest")
+
+
+def _normalize_idem(row: dict) -> dict:
+    if not isinstance(row, dict) or set(row) != {
+        "caller", "key", "method", "path", "body", "status", "response",
+    }:
+        raise ValueError("an idempotency row has the wrong fields")
+    return {
+        "caller": row["caller"],
+        "key": row["key"],
+        "method": row["method"],
+        "path": row["path"],
+        "body": _stored_body(row["body"]),
+        "status": row["status"],
+        "response": _response_text(row["response"]),
+    }
 
 
 class State:
@@ -377,15 +415,8 @@ class State:
         return state
 
     def _remember(self, idem: dict) -> None:
-        self.idempotency[(idem["caller"], idem["key"])] = {
-            "caller": idem["caller"],
-            "key": idem["key"],
-            "method": idem["method"],
-            "path": idem["path"],
-            "body": idem["body"],
-            "status": idem["status"],
-            "response": idem["response"],
-        }
+        record = _normalize_idem(idem)
+        self.idempotency[(record["caller"], record["key"])] = record
 
     def _apply_release(self, event: dict) -> None:
         versions = self.releases.setdefault(event["package"], [])
@@ -619,21 +650,8 @@ class State:
         if not isinstance(rows, list):
             raise ValueError("idempotency is not a list")
         for row in rows:
-            if not isinstance(row, dict) or set(row) != {
-                "caller", "key", "method", "path", "body", "status", "response",
-            }:
-                raise ValueError("an idempotency row has the wrong fields")
-            if not _digest_ok(row["body"]) or not _response_text_ok(row["response"]):
-                raise ValueError("an idempotency row has a bad digest or response")
-            key = (row["caller"], row["key"])
+            record = _normalize_idem(row)
+            key = (record["caller"], record["key"])
             if key in self.idempotency:
                 raise ValueError("an idempotency key is duplicated")
-            self.idempotency[key] = {
-                "caller": row["caller"],
-                "key": row["key"],
-                "method": row["method"],
-                "path": row["path"],
-                "body": {"sha256": row["body"]["sha256"]},
-                "status": row["status"],
-                "response": row["response"],
-            }
+            self.idempotency[key] = record
