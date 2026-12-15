@@ -142,14 +142,37 @@ class Stage2Dashboard(unittest.TestCase):
         self.assert_no_fleet()
 
     def test_dashboard_preserves_large_decimal_days_and_due_dates(self):
-        large_day = 10**24 + 3  # Not exactly representable as a browser Number.
-        row = self.seed("heron", 1, large_day)
+        # Check both integer rounding and implicit scientific notation in the browser.
+        for day in (2**53 + 1, 10**24 + 3):
+            with self.subTest(day=day):
+                self.request("/_test/reset", 204, body=RESET)
+                row = self.seed("heron", 1, day)
+                self.request("/deployments/d.2/scans", 200, caller="scanner",
+                             body={"day": day, "packages": [row]})
+                self.load()
+                self.open_as(TOKENS["ops"])
+                expect(self.get("summary-day")).to_have_text(str(day))
+                expect(self.get("exposure-d.2/heron-00-due")).to_have_text(str(day + 7))
+
+    def test_dashboard_treats_an_angle_bracket_in_a_row_id_as_data(self):
+        row = self.seed("heron", 1)
         self.request("/deployments/d.2/scans", 200, caller="scanner",
-                     body={"day": large_day, "packages": [row]})
+                     body={"day": 0, "packages": [row]})
+        page = self.request("/exposures?limit=50", 200, caller="ops")
+        # Stage 1 §3 excludes '<' from deployment IDs. Inject the character at
+        # the browser's data boundary without making it part of the HTTP contract.
+        page["exposures"][0]["deployment_id"] = "d<2"
+
+        def fixture(route):
+            if route.request.headers.get("authorization") == f"Bearer {TOKENS['ops']}":
+                route.fulfill(json=page)
+            else:
+                route.fallback()
+
+        self.page.route(lambda url: url.split("?", 1)[0] == self.base + "/exposures", fixture)
         self.load()
         self.open_as(TOKENS["ops"])
-        expect(self.get("summary-day")).to_have_text(str(large_day))
-        expect(self.get("exposure-d.2/heron-00-due")).to_have_text(str(large_day + 7))
+        self.assert_rows(page["exposures"])
 
     def test_dashboard_ignores_a_stale_success_after_a_newer_auth_error(self):
         row = self.seed("heron", 1)
