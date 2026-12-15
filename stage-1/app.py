@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock
 from urllib.parse import urlparse
+
+
+MAX_CHUNK_LINE = 64 * 1024
+TRAILER_FIELD = re.compile(rb"[!#$%&'*+.^_`|~0-9A-Za-z-]+:[\t\x20-\x7e\x80-\xff]*")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -25,15 +30,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def read_json_object(self) -> dict | None:
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-        except ValueError:
-            length = -1
-        if length < 0 or self.headers.get("Transfer-Encoding") is not None:
-            self.close_connection = True
-            return None
-
-        raw = self.rfile.read(length)
-        if len(raw) != length:
+            raw = self.read_request_body()
+        except (ValueError, OverflowError):
             self.close_connection = True
             return None
         if not raw:
@@ -44,6 +42,60 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return None
         return payload if isinstance(payload, dict) else None
+
+    def read_request_body(self) -> bytes | bytearray:
+        transfer_encodings = self.headers.get_all("Transfer-Encoding", [])
+        if transfer_encodings:
+            if (
+                self.request_version != "HTTP/1.1"
+                or "Content-Length" in self.headers
+                or len(transfer_encodings) != 1
+                or transfer_encodings[0].strip().lower() != "chunked"
+            ):
+                raise ValueError("Invalid or unsupported request framing")
+            return self.read_chunked_body()
+
+        length = int(self.headers.get("Content-Length", "0"))
+        if length < 0:
+            raise ValueError("Negative body length")
+        body = self.rfile.read(length)
+        if len(body) != length:
+            raise ValueError("Incomplete request body")
+        return body
+
+    def read_chunk_line(self) -> bytes:
+        line = self.rfile.readline(MAX_CHUNK_LINE + 1)
+        if len(line) > MAX_CHUNK_LINE or not line.endswith(b"\r\n"):
+            raise ValueError("Incomplete or oversized chunked body line")
+        return line[:-2]
+
+    def read_chunked_body(self) -> bytearray:
+        body = bytearray()
+        while True:
+            line = self.read_chunk_line()
+            size = re.fullmatch(rb"([0-9a-fA-F]+)(?:[ \t]*;[^\r\n]*)?", line)
+            if size is None:
+                raise ValueError("Invalid chunk size")
+            remaining = int(size[1], 16)
+            if remaining == 0:
+                break
+
+            while remaining:
+                block = self.rfile.read(min(remaining, 64 * 1024))
+                if not block:
+                    raise ValueError("Incomplete chunk data")
+                body.extend(block)
+                remaining -= len(block)
+            if self.rfile.read(2) != b"\r\n":
+                raise ValueError("Missing chunk data terminator")
+
+        # Consume trailers and their final blank line before the next request.
+        trailer = self.read_chunk_line()
+        while trailer:
+            if TRAILER_FIELD.fullmatch(trailer) is None:
+                raise ValueError("Invalid trailer field")
+            trailer = self.read_chunk_line()
+        return body
 
     def do_GET(self) -> None:
         path = urlparse(self.path).path.rstrip("/")
