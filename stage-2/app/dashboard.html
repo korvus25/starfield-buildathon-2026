@@ -158,6 +158,31 @@
         return "The token is not an operations token.";
       }
 
+      function preserveDayTokens(text) {
+        var tokenPattern = /"(?:[^"\\]|\\.)*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+        var result = "";
+        var copiedThrough = 0;
+        var token;
+        while ((token = tokenPattern.exec(text)) !== null) {
+          if (token[0].charAt(0) !== '"') continue;
+          var key;
+          try {
+            key = JSON.parse(token[0]);
+          } catch (err) {
+            continue;
+          }
+          if (key !== "day" && key !== "fix_by") continue;
+          var valueStart = tokenPattern.lastIndex;
+          var dayValue = /^\s*:\s*(-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(text.slice(valueStart));
+          if (!dayValue) continue;
+          valueStart += dayValue[0].length - dayValue[1].length;
+          result += text.slice(copiedThrough, valueStart) + '"' + dayValue[1] + '"';
+          copiedThrough = valueStart + dayValue[1].length;
+          tokenPattern.lastIndex = copiedThrough;
+        }
+        return result + text.slice(copiedThrough);
+      }
+
       async function readJson(path, headers) {
         var response = await fetch(path, { headers: headers });
         if (response.status === 401 || response.status === 403) {
@@ -167,12 +192,8 @@
           return { ok: false, message: "The fleet could not be read." };
         }
         var text = await response.text();
-        // Quote numeric tokens before JSON.parse so JavaScript never rounds
-        // large day values (or reformats them using exponent notation).
-        var lossless = text.replace(/\"(?:[^\"\\\\]|\\\\.)*\"|-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?/g, function (match) {
-          return match.charAt(0) === '\"' ? match : '\"' + match + '\"';
-        });
-        return { ok: true, body: JSON.parse(lossless) };
+        // Preserve unbounded day spellings while leaving counts and risk typed.
+        return { ok: true, body: JSON.parse(preserveDayTokens(text)) };
       }
 
       async function load() {
