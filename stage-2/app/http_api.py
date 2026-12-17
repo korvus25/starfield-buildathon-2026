@@ -504,7 +504,7 @@ class Service:
                 "version": item["version"],
             }
             for item in plan(self.state, day, slots)
-        ][:slots]
+        ]
         response = {"plan": {"day": day, "slots": slots, "upgrades": upgrades}}
         return self._accept(caller, key, path, body, 201, response, {
             "type": "plan",
