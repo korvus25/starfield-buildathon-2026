@@ -166,7 +166,13 @@
         if (!response.ok) {
           return { ok: false, message: "The fleet could not be read." };
         }
-        return { ok: true, body: await response.json() };
+        var text = await response.text();
+        // Quote numeric tokens before JSON.parse so JavaScript never rounds
+        // large day values (or reformats them using exponent notation).
+        var lossless = text.replace(/\"(?:[^\"\\\\]|\\\\.)*\"|-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?/g, function (match) {
+          return match.charAt(0) === '\"' ? match : '\"' + match + '\"';
+        });
+        return { ok: true, body: JSON.parse(lossless) };
       }
 
       async function load() {
