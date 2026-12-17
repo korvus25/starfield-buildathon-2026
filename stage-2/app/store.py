@@ -106,6 +106,27 @@ class Store:
             "state": state_dict,
         }
 
+    def encode_export_bytes(self, state_dict: dict) -> bytes:
+        """Serialize an export once, hashing canonical state bytes as they stream."""
+        if not isinstance(state_dict, dict):
+            raise TypeError("state must be a dict")
+        # The canonical envelope order is checksum, format, state. Hash the
+        # canonical state while encoding it so the state tree is traversed once.
+        encoder = json.JSONEncoder(
+            sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        )
+        state_hash = hashlib.sha256()
+        state_chunks = []
+        for chunk in encoder.iterencode(state_dict):
+            encoded = chunk.encode("utf-8")
+            state_hash.update(encoded)
+            state_chunks.append(encoded)
+        prefix = (
+            b'{"checksum":"' + state_hash.hexdigest().encode("ascii")
+            + b'","format":"' + FORMAT.encode("ascii") + b'","state":'
+        )
+        return prefix + b"".join(state_chunks) + b"}"
+
     def decode_import(self, doc: dict) -> dict:
         """Return the state, or raise ValueError for anything this store did not write."""
         if not isinstance(doc, dict) or set(doc) != _FIELDS:

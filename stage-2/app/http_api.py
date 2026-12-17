@@ -271,7 +271,7 @@ class Service:
         if method == "POST" and path == "/_test/reset":
             return self._reset(raw)
         if method == "GET" and path == "/_test/export":
-            return 200, self.store.encode_export(self.state.to_dict())
+            return 200, self.store.encode_export_bytes(self.state.to_dict())
         if method == "POST" and path == "/_test/import":
             return self._import(raw)
         return _NOT_FOUND
@@ -822,7 +822,9 @@ def _reply(handler: BaseHTTPRequestHandler, status: int, payload) -> None:
         content_type = None
     elif isinstance(payload, (bytes, bytearray)):
         body = bytes(payload)
-        content_type = "text/html; charset=utf-8"
+        content_type = (
+            "application/json" if payload[:1] == b"{" else "text/html; charset=utf-8"
+        )
     else:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         content_type = "application/json"
