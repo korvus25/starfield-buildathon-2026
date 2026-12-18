@@ -1,0 +1,15 @@
+$ docker run --rm --name df-runner-829340617925 --network df-run-63d03f2181a143418d695c69fda61f02 -v /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/starfield-buildathon-2026:/work:ro -v /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/band-work/checks/exposure-s2-12d059e-monitor-2:/out -e PYTHONDONTWRITEBYTECODE=1 -e PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 -e COLUMNS=200 -w /work df-harness-runner python -m pytest challenges/exposure/test/stage_2 --base-url http://df-svc-3ea86bbbaa7b:8080 -p harness.plugin --rootdir challenges/exposure/test -q --control-dir /out/control --previous-base-url http://df-svc-3c75673f923a:8080 --implementation-stage 2 --harness-summary /out/stage-2.counts.json
+
+............                                                                                                                                                                                     [100%]
+=========================================================================================== warnings summary ===========================================================================================
+../usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:469
+  /usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:469: PytestCacheWarning: cache could not write path /work/challenges/exposure/test/.pytest_cache/v/cache/nodeids: [Errno 30] Read-only file system: '/work/challenges/exposure/test/.pytest_cache/v/cache/nodeids'
+    config.cache.set("cache/nodeids", sorted(self.cached_nodeids))
+
+../usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:423
+  /usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:423: PytestCacheWarning: cache could not write path /work/challenges/exposure/test/.pytest_cache/v/cache/lastfailed: [Errno 30] Read-only file system: '/work/challenges/exposure/test/.pytest_cache/v/cache/lastfailed'
+    config.cache.set("cache/lastfailed", self.lastfailed)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+12 passed, 2 warnings in 1.30s
+

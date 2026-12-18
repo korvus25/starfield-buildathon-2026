@@ -1,0 +1,211 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/band-work/result/stage-2/../../../starfield-buildathon-2026/.venv/bin/python
+rootdir: /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/band-work/result/stage-2
+plugins: anyio-4.16.0
+collecting ... collected 34 items
+
+tests/test_conformance.py::Stage2PlainConformance::test_auth_role_path_body_and_key_precedence PASSED
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=0)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=1)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=2)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=3)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=4)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=5)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=6)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=7)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=8)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=9)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=10)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=11)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=12)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=13)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=14)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=15)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=16)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=17)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=18)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=19)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=20)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=21)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=22)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=23)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=24)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=25)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=26)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=27)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=28)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=29)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=30)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=31)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=32)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=33)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=34)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=35)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=36)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=37)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=38)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=39)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=40)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=41)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=42)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=43)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=44)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=45)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=46)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=47)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=48)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions SUBPASSED(package=49)
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions PASSED
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_retries_and_same_day_publication PASSED
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutating_route_requires_key_and_checks_strict_body SUBPASSED(path='/releases')
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutating_route_requires_key_and_checks_strict_body SUBPASSED(path='/advisories')
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutating_route_requires_key_and_checks_strict_body SUBPASSED(path='/advisories/A/exploited')
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutating_route_requires_key_and_checks_strict_body SUBPASSED(path='/deployments/d.2/scans')
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutating_route_requires_key_and_checks_strict_body SUBPASSED(path='/deployments/d.2/changes')
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutating_route_requires_key_and_checks_strict_body SUBPASSED(path='/tokens')
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutating_route_requires_key_and_checks_strict_body SUBPASSED(path='/plans')
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutating_route_requires_key_and_checks_strict_body PASSED
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutation_replays_its_original_response_after_state_changes SUBPASSED(path='/releases')
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutation_replays_its_original_response_after_state_changes SUBPASSED(path='/advisories')
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutation_replays_its_original_response_after_state_changes SUBPASSED(path='/advisories/A/exploited')
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutation_replays_its_original_response_after_state_changes SUBPASSED(path='/deployments/d.2/scans')
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutation_replays_its_original_response_after_state_changes SUBPASSED(path='/deployments/d.2/changes')
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutation_replays_its_original_response_after_state_changes SUBPASSED(path='/tokens')
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutation_replays_its_original_response_after_state_changes SUBPASSED(path='/plans')
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutation_replays_its_original_response_after_state_changes PASSED
+tests/test_conformance.py::Stage2PlainConformance::test_export_import_restores_tokens_retries_days_and_plan PASSED
+tests/test_conformance.py::Stage2PlainConformance::test_exposure_lifecycle_numeric_ranges_and_risk PASSED
+tests/test_conformance.py::Stage2PlainConformance::test_field_and_nested_validation_does_not_change_state SUBPASSED(version='01.0.0')
+tests/test_conformance.py::Stage2PlainConformance::test_field_and_nested_validation_does_not_change_state SUBPASSED(version='1.0.0\n')
+tests/test_conformance.py::Stage2PlainConformance::test_field_and_nested_validation_does_not_change_state SUBPASSED(version='1.0.١')
+tests/test_conformance.py::Stage2PlainConformance::test_field_and_nested_validation_does_not_change_state SUBPASSED(version='1000000000.0.0')
+tests/test_conformance.py::Stage2PlainConformance::test_field_and_nested_validation_does_not_change_state SUBPASSED(version='1.0.0-beta')
+tests/test_conformance.py::Stage2PlainConformance::test_field_and_nested_validation_does_not_change_state SUBPASSED(version='1.0')
+tests/test_conformance.py::Stage2PlainConformance::test_field_and_nested_validation_does_not_change_state SUBPASSED(version=True)
+tests/test_conformance.py::Stage2PlainConformance::test_field_and_nested_validation_does_not_change_state PASSED
+tests/test_conformance.py::Stage2PlainConformance::test_fix_by_thresholds_and_advisory_before_release PASSED
+tests/test_conformance.py::Stage2PlainConformance::test_large_day_keeps_planning_and_day_arithmetic_exact SUBPASSED(digits=401)
+tests/test_conformance.py::Stage2PlainConformance::test_large_day_keeps_planning_and_day_arithmetic_exact SUBPASSED(digits=4401)
+tests/test_conformance.py::Stage2PlainConformance::test_large_day_keeps_planning_and_day_arithmetic_exact PASSED
+tests/test_conformance.py::Stage2PlainConformance::test_plan_is_feasible_fills_slots_and_does_not_deploy PASSED
+tests/test_conformance.py::Stage2PlainConformance::test_retries_survive_rotation_and_refusals_do_not_advance_day PASSED
+tests/test_conformance.py::Stage2PlainConformance::test_sorted_pagination_and_team_filter PASSED
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(reset={'extra': True})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(reset={'feed_token': ''})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(reset={'scanner_token': 17})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(reset={'teams': [{'team_id': 'one', 'token': 'stage2-test-one', 'extra': 0}]})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(reset={'teams': [{'team_id': 'bad/id', 'token': 'token'}]})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(reset={'deployments': [{'deployment_id': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', 'team_id': 'one', 'criticality': 2, 'windows': [0]}]})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(reset={'deployments': [{'deployment_id': 'x\n', 'team_id': 'one', 'criticality': 2, 'windows': [0]}]})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(reset={'deployments': [{'deployment_id': 1, 'team_id': 'one', 'criticality': 2, 'windows': [0]}]})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(reset={'deployments': [{'deployment_id': '', 'team_id': 'one', 'criticality': 2, 'windows': [0]}]})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(reset={'deployments': [{'deployment_id': 'd.2', 'team_id': 'one', 'criticality': True, 'windows': [0]}]})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(reset={'deployments': [{'deployment_id': 'd.2', 'team_id': 'one', 'criticality': 2, 'windows': []}]})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(reset={'deployments': [{'deployment_id': 'd.2', 'team_id': 'one', 'criticality': 2, 'windows': [-1]}]})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(reset={'deployments': [{'deployment_id': 'd.2', 'team_id': 'one', 'criticality': 2, 'windows': [7]}]})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(reset={'deployments': [{'deployment_id': 'd.2', 'team_id': 'one', 'criticality': 2, 'windows': [0], ...}]})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(advisory={'advisory_id': 'a/b'})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(advisory={'advisory_id': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(advisory={'advisory_id': 5})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(advisory={'severity': True})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(advisory={'severity': -1})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(advisory={'severity': 101})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(advisory={'severity': '90'})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(advisory={'likelihood': False})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(advisory={'likelihood': -1})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(advisory={'likelihood': 1001})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(advisory={'likelihood': 100.0})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(advisory={'ranges': {}})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(advisory={'ranges': [{'introduced': '1.10.0', 'fixed': '1.9.0'}]})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape SUBPASSED(advisory={'ranges': [{'introduced': '01.0.0', 'fixed': None}]})
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape PASSED
+tests/test_conformance.py::Stage2PlainConformance::test_token_selector_exact_response_and_retired_scanner_key PASSED
+tests/test_dashboard.py::Stage2Dashboard::test_dashboard_ignores_a_stale_success_after_a_newer_auth_error PASSED
+tests/test_dashboard.py::Stage2Dashboard::test_dashboard_preserves_large_decimal_days_and_due_dates SUBPASSED(day=9007199254740993)
+tests/test_dashboard.py::Stage2Dashboard::test_dashboard_preserves_large_decimal_days_and_due_dates SUBPASSED(day=1000000000000000000000003)
+tests/test_dashboard.py::Stage2Dashboard::test_dashboard_preserves_large_decimal_days_and_due_dates PASSED
+tests/test_dashboard.py::Stage2Dashboard::test_dashboard_redacts_invalid_tokens_filters_before_limiting_and_refreshes PASSED
+tests/test_dashboard.py::Stage2Dashboard::test_dashboard_treats_an_angle_bracket_in_a_row_id_as_data PASSED
+tests/test_ecosystems.py::Stage2Ecosystems::test_budget_distinguishes_ecosystems_and_plain_deployments PASSED
+tests/test_ecosystems.py::Stage2Ecosystems::test_distinct_upgrade_targets_of_one_package_take_separate_slots PASSED
+tests/test_ecosystems.py::Stage2Ecosystems::test_equivalent_releases_and_inclusive_exclusive_range_bounds SUBPASSED(ecosystem='wren')
+tests/test_ecosystems.py::Stage2Ecosystems::test_equivalent_releases_and_inclusive_exclusive_range_bounds SUBPASSED(ecosystem='heron')
+tests/test_ecosystems.py::Stage2Ecosystems::test_equivalent_releases_and_inclusive_exclusive_range_bounds SUBPASSED(ecosystem='crane')
+tests/test_ecosystems.py::Stage2Ecosystems::test_equivalent_releases_and_inclusive_exclusive_range_bounds PASSED
+tests/test_ecosystems.py::Stage2Ecosystems::test_grouped_budget_must_include_all_eligible_deployments_when_a_slot_remains PASSED
+tests/test_ecosystems.py::Stage2Ecosystems::test_invalid_ecosystem_is_not_the_plain_default SUBPASSED(ecosystem=None)
+tests/test_ecosystems.py::Stage2Ecosystems::test_invalid_ecosystem_is_not_the_plain_default SUBPASSED(ecosystem=False)
+tests/test_ecosystems.py::Stage2Ecosystems::test_invalid_ecosystem_is_not_the_plain_default SUBPASSED(ecosystem=[])
+tests/test_ecosystems.py::Stage2Ecosystems::test_invalid_ecosystem_is_not_the_plain_default SUBPASSED(ecosystem={})
+tests/test_ecosystems.py::Stage2Ecosystems::test_invalid_ecosystem_is_not_the_plain_default SUBPASSED(ecosystem='')
+tests/test_ecosystems.py::Stage2Ecosystems::test_invalid_ecosystem_is_not_the_plain_default SUBPASSED(ecosystem='Wren')
+tests/test_ecosystems.py::Stage2Ecosystems::test_invalid_ecosystem_is_not_the_plain_default SUBPASSED(ecosystem='missing')
+tests/test_ecosystems.py::Stage2Ecosystems::test_invalid_ecosystem_is_not_the_plain_default PASSED
+tests/test_ecosystems.py::Stage2Ecosystems::test_package_identity_sort_and_filtered_page PASSED
+tests/test_ecosystems.py::Stage2Ecosystems::test_stage1_export_migrates_plain_but_replays_exact_legacy_responses PASSED
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='plain', version='1.2')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='plain', version='01.2.3')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='plain', version='1.2.3+build')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='plain', version='1.2.1000000000')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='wren', version='1.2.3-01')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='wren', version='1.2.3-1234567890')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='wren', version='1.2.3-alpha..1')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='wren', version='1.2.3+bad_key')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='wren', version='1.2.3+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='heron', version='1.2.3.4.5.6')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='heron', version='01!2')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='heron', version='2.0rc01')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='heron', version='2.0rc1.post2')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='heron', version='2.0.RC1')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='crane', version='x1')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='crane', version='01:1')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='crane', version='1.0000000000')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='crane', version='1-0000000000')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='crane', version='1.2-rev-2')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='crane', version='1.2-')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position SUBPASSED(ecosystem='crane', version='1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position PASSED
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='plain', older='0.0.0', newer='1.0.0')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='plain', older='1.0.0', newer='1.2.9')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='plain', older='1.2.9', newer='1.2.10')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='plain', older='1.2.10', newer='1.10.0')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='plain', older='1.10.0', newer='10.0.0')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='wren', older='1.0.0-rc', newer='1.0.0-rc.a')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='wren', older='1.0.0-rc.a', newer='1.0.0-rc.2')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='wren', older='1.0.0-rc.2', newer='1.0.0-rc.10')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='wren', older='1.0.0-rc.10', newer='1.0.0')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='heron', older='2.dev0', newer='2a0')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='heron', older='2a0', newer='2b0')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='heron', older='2b0', newer='2rc0')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='heron', older='2rc0', newer='2')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='heron', older='2', newer='2.post0')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='heron', older='2.post0', newer='2.post1')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='heron', older='2.post1', newer='1!0')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='crane', older='1~~', newer='1~')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='crane', older='1~', newer='1')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='crane', older='1', newer='1-1')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='crane', older='1-1', newer='1-02')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='crane', older='1-02', newer='1A')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='crane', older='1A', newer='1a')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='crane', older='1a', newer='1.')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='crane', older='1.', newer='1+')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem SUBPASSED(ecosystem='crane', older='1+', newer='1:0')
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem PASSED
+tests/test_ecosystems.py::Stage2Ecosystems::test_yank_and_freeze_retry_order_and_plan_legality PASSED
+tests/test_restart.py::Stage2Restart::test_acknowledged_checkpoint_tail_refusal_and_rotation_survive_sigkill PASSED
+tests/test_restart.py::Stage2Restart::test_restart_after_state_replacement_does_not_resurrect_retired_state PASSED
+tests/test_restart.py::Stage2Restart::test_yank_freeze_and_remembered_refusal_survive_transfer_and_sigkill PASSED
+tests/load_check.py::Stage2Load::test_hot_package_with_180000_exposures_and_one_released_fix 
+Concentrated load latencies: summary=0.026s, exposure page=0.141s, plan=0.047s
+PASSED
+tests/transfer_check.py::Stage2Transfer::test_round_trip_54000_scans_within_transfer_timeouts 
+Full-quarter export: 128,659,560 bytes in 0.713s
+Full-quarter import: 1.984s
+SUBPASSED(day=0, deployment='d-000')
+tests/transfer_check.py::Stage2Transfer::test_round_trip_54000_scans_within_transfer_timeouts SUBPASSED(day=89, deployment='d-149')
+tests/transfer_check.py::Stage2Transfer::test_round_trip_54000_scans_within_transfer_timeouts SUBPASSED(day=179, deployment='d-299')
+tests/transfer_check.py::Stage2Transfer::test_round_trip_54000_scans_within_transfer_timeouts SUBPASSED(transfer='export')
+tests/transfer_check.py::Stage2Transfer::test_round_trip_54000_scans_within_transfer_timeouts SUBPASSED(transfer='import')
+tests/transfer_check.py::Stage2Transfer::test_round_trip_54000_scans_within_transfer_timeouts PASSED
+
+============== 34 passed, 164 subtests passed in 87.02s (0:01:27) ==============

@@ -1,0 +1,33 @@
+$ /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/starfield-buildathon-2026/.venv/bin/python -m pytest /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/starfield-buildathon-2026/challenges/exposure/test/stage_2 --base-url http://127.0.0.1:57652 -p harness.plugin --rootdir /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/starfield-buildathon-2026/challenges/exposure/test -q --control-dir /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/band-work/checks/exposure-s1-atlas-1/control -x --previous-base-url http://127.0.0.1:57652 --implementation-stage 2 --harness-summary /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/band-work/checks/exposure-s1-atlas-1/stage-2.counts.json
+
+F
+=============================================================================================== FAILURES ===============================================================================================
+_____________________________________________________________________________ test_a_package_is_its_ecosystem_and_its_name _____________________________________________________________________________
+
+fleet = namespace(body={'teams': [{'team_id': 't1', 'token': 'team-token-t1'}, {'team_id': 't2', 'token': 'team-token-t2'}], '...98ce0>, ops=<harness.http.Api object at 0x106d99550>, team=<built-in method __getitem__ of dict object at 0x106cd59c0>)
+post = <function post.<locals>._post at 0x106d89ee0>
+
+    def test_a_package_is_its_ecosystem_and_its_name(fleet, post):
+>       release(fleet, post, "wren", "libz", "1.0.0", "1.1.0")
+
+challenges/exposure/test/stage_2/test_sample.py:28: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+challenges/exposure/test/stage_2/test_sample.py:17: in release
+    assert_status(post(fleet.feed, "/releases", {
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+resp = <Response [422 Unprocessable Entity]>, expected = 201
+
+    def assert_status(resp: httpx.Response, expected: int) -> httpx.Response:
+        """Assert the response status, reporting the request and body on failure."""
+>       assert resp.status_code == expected, \
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            f"expected {expected}, got {resp.status_code}. {_describe(resp)}"
+E       AssertionError: expected 201, got 422. POST /releases -> 422 '{"error": {"code": "validation_failed", "message": "The request is invalid."}}'
+
+harness/http.py:116: AssertionError
+======================================================================================= short test summary info ========================================================================================
+FAILED challenges/exposure/test/stage_2/test_sample.py::test_a_package_is_its_ecosystem_and_its_name - AssertionError: expected 201, got 422. POST /releases -> 422 '{"error": {"code": "validation_failed", "message": "The request is invalid."}}'
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed in 0.07s
+

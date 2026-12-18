@@ -1,0 +1,31 @@
+$ docker run --rm --name df-runner-16a3068d5e35 --network df-run-dbaa8ef9ac524e779e9da41fa02d223e -v /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/starfield-buildathon-2026:/work:ro -v /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/band-work/checks/toy-s1-isolated:/out -e PYTHONDONTWRITEBYTECODE=1 -e PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 -e COLUMNS=200 -w /work df-harness-runner python -m pytest challenges/toy/test/stage_2 --base-url http://df-svc-32d62a103e43:8080 -p harness.plugin --rootdir challenges/toy/test -q -x --implementation-stage 2 --harness-summary /out/stage-2.counts.json
+
+F
+=============================================================================================== FAILURES ===============================================================================================
+___________________________________________________________________________________ test_page_displays_seeded_value ____________________________________________________________________________________
+
+reset = <function reset.<locals>._reset at 0xffff87c50680>, page = <Page url='http://df-svc-32d62a103e43:8080/'>
+
+>   ???
+E   AssertionError: Locator expected to have text '7'
+E   Actual value: None
+E   Error: element(s) not found 
+E   Call log:
+E     - Expect "to_have_text" get_by_test_id("counter-value") with timeout 5000ms
+E     - waiting for get_by_test_id("counter-value")
+E   
+E   Aria snapshot:
+E   - text: "{\"error\": \"Not found\"}"
+
+/Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/starfield-buildathon-2026/challenges/toy/test/stage_2/test_ui.py:13: AssertionError
+=========================================================================================== warnings summary ===========================================================================================
+../usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:469
+  /usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:469: PytestCacheWarning: cache could not write path /work/challenges/toy/test/.pytest_cache/v/cache/nodeids: [Errno 30] Read-only file system: '/work/challenges/toy/test/.pytest_cache/v/cache/nodeids'
+    config.cache.set("cache/nodeids", sorted(self.cached_nodeids))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================================================================================= short test summary info ========================================================================================
+FAILED challenges/toy/test/stage_2/test_ui.py::test_page_displays_seeded_value - AssertionError: Locator expected to have text '7'
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 1 warning in 6.27s
+

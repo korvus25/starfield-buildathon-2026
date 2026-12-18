@@ -1,0 +1,41 @@
+$ docker run --rm --name df-runner-c24c7a1ac83f --network df-run-63d03f2181a143418d695c69fda61f02 -v /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/starfield-buildathon-2026:/work:ro -v /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/band-work/checks/exposure-s2-12d059e-monitor-2:/out -e PYTHONDONTWRITEBYTECODE=1 -e PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 -e COLUMNS=200 -w /work df-harness-runner python -m pytest challenges/exposure/test/stage_3 --base-url http://df-svc-3ea86bbbaa7b:8080 -p harness.plugin --rootdir challenges/exposure/test -q --control-dir /out/control -x --previous-base-url http://df-svc-3ea86bbbaa7b:8080 --implementation-stage 3 --harness-summary /out/stage-3.counts.json
+
+F
+=============================================================================================== FAILURES ===============================================================================================
+________________________________________________________________________________ test_a_release_shows_what_it_requires _________________________________________________________________________________
+
+fleet = namespace(body={'teams': [{'team_id': 't1', 'token': 'team-token-t1'}, {'team_id': 't2', 'token': 'team-token-t2'}], '..., ops=<harness.http.Api object at 0xffff95a87bc0>, team=<built-in method __getitem__ of dict object at 0xffff95aca4c0>)
+post = <function post.<locals>._post at 0xffff9595d8a0>
+
+    def test_a_release_shows_what_it_requires(fleet, post):
+>       made = assert_status(release(fleet, post, "api", "1.0.0", ("libz", "1.0.0", "2.0.0")),
+                             201).json()["release"]
+
+challenges/exposure/test/stage_3/test_sample.py:36: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+resp = <Response [422 Unprocessable Entity]>, expected = 201
+
+    def assert_status(resp: httpx.Response, expected: int) -> httpx.Response:
+        """Assert the response status, reporting the request and body on failure."""
+>       assert resp.status_code == expected, \
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            f"expected {expected}, got {resp.status_code}. {_describe(resp)}"
+E       AssertionError: expected 201, got 422. POST /releases -> 422 '{"error": {"code": "validation_failed", "message": "The request is invalid."}}'
+
+harness/http.py:116: AssertionError
+=========================================================================================== warnings summary ===========================================================================================
+../usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:469
+  /usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:469: PytestCacheWarning: cache could not write path /work/challenges/exposure/test/.pytest_cache/v/cache/nodeids: [Errno 30] Read-only file system: '/work/challenges/exposure/test/.pytest_cache/v/cache/nodeids'
+    config.cache.set("cache/nodeids", sorted(self.cached_nodeids))
+
+../usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:423
+  /usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:423: PytestCacheWarning: cache could not write path /work/challenges/exposure/test/.pytest_cache/v/cache/lastfailed: [Errno 30] Read-only file system: '/work/challenges/exposure/test/.pytest_cache/v/cache/lastfailed'
+    config.cache.set("cache/lastfailed", self.lastfailed)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================================================================================= short test summary info ========================================================================================
+FAILED challenges/exposure/test/stage_3/test_sample.py::test_a_release_shows_what_it_requires - AssertionError: expected 201, got 422. POST /releases -> 422 '{"error": {"code": "validation_failed",...
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 2 warnings in 0.09s
+

@@ -1,0 +1,1 @@
+{"collected": 10, "passed": 10, "failed": 0, "errors": 0, "skipped": 0, "deselected": 0, "xfailed": 0, "leaks": 0, "fabrications": 0, "economy": null, "files": {"stage_4/test_increment_by.py": {"passed": 10, "total": 10}}}

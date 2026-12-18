@@ -1,0 +1,96 @@
+{
+  "revision": "12d059ec2a46fad87a88cc32002675d1c9c69587",
+  "track": "exposure",
+  "stages": {
+    "1": "pass",
+    "2": "pass"
+  },
+  "highest_contiguous": 2,
+  "started_at": "2026-12-17T10:37:01.971269+00:00",
+  "finished_at": "2026-12-17T10:37:06.682429+00:00",
+  "schema_version": 2,
+  "run_id": "63d03f2181a143418d695c69fda61f02",
+  "mode": "isolated",
+  "provenance": "working-tree",
+  "state": "completed",
+  "pytest_args": [],
+  "suite_digest": "7893aa7484126305fd998cf6a7b6f4b47499b9fb937a2a0fbffaef49022144e0",
+  "suite_digests": {
+    "1": "1cf6c8014529136faaf13d7338ca00ae81ae16df5b0d64e971c86230c047e119",
+    "2": "46ab40095fb0473344d709afc80abc6e7a7bdb0c1a80a4bc3ffb712b5af67d89"
+  },
+  "checks": {
+    "1": {
+      "collected": 8,
+      "passed": 8,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_1/test_sample.py": {
+          "passed": 8,
+          "total": 8
+        }
+      }
+    },
+    "2": {
+      "collected": 12,
+      "passed": 12,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_2/test_sample.py": {
+          "passed": 12,
+          "total": 12
+        }
+      }
+    }
+  },
+  "implementation_stage": "2",
+  "overshoot": null,
+  "claimed_stage": "2",
+  "share": 1.0,
+  "upgrade_sources": {
+    "2": {
+      "folder": "/Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/starfield-buildathon-2026/../band-work/result/stage-1",
+      "revision": "12d059ec2a46fad87a88cc32002675d1c9c69587"
+    },
+    "3": {
+      "folder": "/Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/starfield-buildathon-2026/../band-work/result/stage-2",
+      "revision": "12d059ec2a46fad87a88cc32002675d1c9c69587"
+    }
+  },
+  "probe": {
+    "suite": "3",
+    "status": "fail",
+    "checks": {
+      "collected": 6,
+      "passed": 0,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_3/test_sample.py": {
+          "passed": 0,
+          "total": 6
+        }
+      }
+    }
+  }
+}

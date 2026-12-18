@@ -1,0 +1,107 @@
+{
+  "revision": "3f41e5636c7c9484683bceb1ef8b3a9e649a51c8",
+  "track": "toy",
+  "stages": {
+    "1": "pass",
+    "2": "pass",
+    "3": "pass"
+  },
+  "highest_contiguous": 3,
+  "started_at": "2026-12-15T12:14:50.638155+00:00",
+  "finished_at": "2026-12-15T12:14:56.911683+00:00",
+  "schema_version": 2,
+  "run_id": "3c0bb19055f040349bd0e365794e008e",
+  "mode": "isolated",
+  "provenance": "working-tree",
+  "state": "completed",
+  "pytest_args": [],
+  "suite_digest": "fa5542d01c7c77b4225fc0960edd52d3449208a837565104394e8ebb2d069759",
+  "suite_digests": {
+    "1": "7730ea8f4c9786d060c9fd3644d4d25d93b8f2c233a99e2a2545000e00344204",
+    "2": "d2649f17302d9e8765d24cb8c214da8b5d4ce7459c7f53cdfb9983ba3fac8d9c",
+    "3": "065fb1af3ab49969b3dc3aefabe68c8de95b97cbe5f36d5fe366fc7f4e649d3c"
+  },
+  "checks": {
+    "1": {
+      "collected": 8,
+      "passed": 8,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_1/test_counter.py": {
+          "passed": 8,
+          "total": 8
+        }
+      }
+    },
+    "2": {
+      "collected": 4,
+      "passed": 4,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_2/test_ui.py": {
+          "passed": 4,
+          "total": 4
+        }
+      }
+    },
+    "3": {
+      "collected": 2,
+      "passed": 2,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_3/test_concurrency.py": {
+          "passed": 2,
+          "total": 2
+        }
+      }
+    }
+  },
+  "implementation_stage": "3",
+  "overshoot": null,
+  "claimed_stage": "3",
+  "share": 1.0,
+  "upgrade_sources": {},
+  "probe": {
+    "suite": "4",
+    "status": "fail",
+    "checks": {
+      "collected": 10,
+      "passed": 0,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_4/test_increment_by.py": {
+          "passed": 0,
+          "total": 10
+        }
+      }
+    }
+  }
+}

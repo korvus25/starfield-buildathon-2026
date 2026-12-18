@@ -1,0 +1,28 @@
+$ /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/starfield-buildathon-2026/.venv/bin/python -m pytest /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/starfield-buildathon-2026/challenges/toy/test/stage_2 --base-url http://127.0.0.1:49986 -p harness.plugin --rootdir /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/starfield-buildathon-2026/challenges/toy/test -q -x --implementation-stage 2 --harness-summary /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/band-work/checks/toy-s1/stage-2.counts.json
+
+F
+=============================================================================================== FAILURES ===============================================================================================
+___________________________________________________________________________________ test_page_displays_seeded_value ____________________________________________________________________________________
+
+reset = <function reset.<locals>._reset at 0x10b0060c0>, page = <Page url='http://127.0.0.1:49986/'>
+
+    def test_page_displays_seeded_value(reset, page):
+        reset({"value": 7})
+        page.goto("/")
+>       expect(page.get_by_test_id("counter-value")).to_have_text("7")
+E       AssertionError: Locator expected to have text '7'
+E       Actual value: None
+E       Error: element(s) not found 
+E       Call log:
+E         - Expect "to_have_text" get_by_test_id("counter-value") with timeout 5000ms
+E         - waiting for get_by_test_id("counter-value")
+E       
+E       Aria snapshot:
+E       - text: "{\"error\": \"Not found\"}"
+
+challenges/toy/test/stage_2/test_ui.py:13: AssertionError
+======================================================================================= short test summary info ========================================================================================
+FAILED challenges/toy/test/stage_2/test_ui.py::test_page_displays_seeded_value - AssertionError: Locator expected to have text '7'
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed in 6.20s
+

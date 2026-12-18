@@ -1,0 +1,105 @@
+{
+  "revision": "3f41e5636c7c9484683bceb1ef8b3a9e649a51c8",
+  "track": "toy",
+  "stages": {
+    "1": "pass",
+    "2": "pass",
+    "3": "pass",
+    "4": "pass"
+  },
+  "highest_contiguous": 4,
+  "started_at": "2026-12-15T12:14:14.719766+00:00",
+  "finished_at": "2026-12-15T12:14:20.510802+00:00",
+  "schema_version": 2,
+  "run_id": "45ef332f54e347f9b89a883a3db9e720",
+  "mode": "isolated",
+  "provenance": "working-tree",
+  "state": "completed",
+  "pytest_args": [],
+  "suite_digest": "6526c2f88b77a3d28b4d377c2bb70f312ace9fe9723b0be27d331f940dd53668",
+  "suite_digests": {
+    "1": "7730ea8f4c9786d060c9fd3644d4d25d93b8f2c233a99e2a2545000e00344204",
+    "2": "d2649f17302d9e8765d24cb8c214da8b5d4ce7459c7f53cdfb9983ba3fac8d9c",
+    "3": "065fb1af3ab49969b3dc3aefabe68c8de95b97cbe5f36d5fe366fc7f4e649d3c",
+    "4": "d82768cd72ce6b673f669c942c8cb05fdaa042c6e98eb7c9061507483daef1f1"
+  },
+  "checks": {
+    "1": {
+      "collected": 8,
+      "passed": 8,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_1/test_counter.py": {
+          "passed": 8,
+          "total": 8
+        }
+      }
+    },
+    "2": {
+      "collected": 4,
+      "passed": 4,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_2/test_ui.py": {
+          "passed": 4,
+          "total": 4
+        }
+      }
+    },
+    "3": {
+      "collected": 2,
+      "passed": 2,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_3/test_concurrency.py": {
+          "passed": 2,
+          "total": 2
+        }
+      }
+    },
+    "4": {
+      "collected": 10,
+      "passed": 10,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_4/test_increment_by.py": {
+          "passed": 10,
+          "total": 10
+        }
+      }
+    }
+  },
+  "implementation_stage": "4",
+  "overshoot": null,
+  "claimed_stage": "4",
+  "share": 1.0,
+  "upgrade_sources": {}
+}

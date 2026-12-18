@@ -1,0 +1,11 @@
+$ docker run --rm --name df-runner-73c7efb968c8 --network df-run-8cf1dfd6629d4ac9afd066964adddb69 -v /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/starfield-buildathon-2026:/work:ro -v /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/band-work/checks/toy-all-isolated/stage-3:/out -e PYTHONDONTWRITEBYTECODE=1 -e PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 -e COLUMNS=200 -w /work df-harness-runner python -m pytest challenges/toy/test/stage_1 --base-url http://df-svc-ba2ffe97ce31:8080 -p harness.plugin --rootdir challenges/toy/test -q --implementation-stage 3 --harness-summary /out/stage-1.counts.json
+
+........                                                                                                                                                                                         [100%]
+=========================================================================================== warnings summary ===========================================================================================
+../usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:469
+  /usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:469: PytestCacheWarning: cache could not write path /work/challenges/toy/test/.pytest_cache/v/cache/nodeids: [Errno 30] Read-only file system: '/work/challenges/toy/test/.pytest_cache/v/cache/nodeids'
+    config.cache.set("cache/nodeids", sorted(self.cached_nodeids))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+8 passed, 1 warning in 0.40s
+

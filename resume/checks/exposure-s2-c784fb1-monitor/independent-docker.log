@@ -1,0 +1,148 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/starfield-buildathon-2026/.venv/bin/python
+rootdir: /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/band-work/result/stage-2
+plugins: anyio-4.16.0
+collecting ... collected 34 items
+
+tests/test_conformance.py::Stage2PlainConformance::test_auth_role_path_body_and_key_precedence PASSED [  2%]
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions 
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_day_race_acknowledgements_match_released_versions PASSED [  5%]
+tests/test_conformance.py::Stage2PlainConformance::test_concurrent_retries_and_same_day_publication PASSED [  8%]
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutating_route_requires_key_and_checks_strict_body 
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutating_route_requires_key_and_checks_strict_body PASSED [ 11%]
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutation_replays_its_original_response_after_state_changes 
+tests/test_conformance.py::Stage2PlainConformance::test_every_mutation_replays_its_original_response_after_state_changes PASSED [ 14%]
+tests/test_conformance.py::Stage2PlainConformance::test_export_import_restores_tokens_retries_days_and_plan PASSED [ 17%]
+tests/test_conformance.py::Stage2PlainConformance::test_exposure_lifecycle_numeric_ranges_and_risk PASSED [ 20%]
+tests/test_conformance.py::Stage2PlainConformance::test_field_and_nested_validation_does_not_change_state 
+tests/test_conformance.py::Stage2PlainConformance::test_field_and_nested_validation_does_not_change_state PASSED [ 23%]
+tests/test_conformance.py::Stage2PlainConformance::test_fix_by_thresholds_and_advisory_before_release PASSED [ 26%]
+tests/test_conformance.py::Stage2PlainConformance::test_large_day_keeps_planning_and_day_arithmetic_exact 
+tests/test_conformance.py::Stage2PlainConformance::test_large_day_keeps_planning_and_day_arithmetic_exact PASSED [ 29%]
+tests/test_conformance.py::Stage2PlainConformance::test_plan_is_feasible_fills_slots_and_does_not_deploy PASSED [ 32%]
+tests/test_conformance.py::Stage2PlainConformance::test_retries_survive_rotation_and_refusals_do_not_advance_day PASSED [ 35%]
+tests/test_conformance.py::Stage2PlainConformance::test_sorted_pagination_and_team_filter PASSED [ 38%]
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape 
+tests/test_conformance.py::Stage2PlainConformance::test_strict_ids_boundaries_and_reset_shape PASSED [ 41%]
+tests/test_conformance.py::Stage2PlainConformance::test_token_selector_exact_response_and_retired_scanner_key PASSED [ 44%]
+tests/test_dashboard.py::Stage2Dashboard::test_dashboard_ignores_a_stale_success_after_a_newer_auth_error PASSED [ 47%]
+tests/test_dashboard.py::Stage2Dashboard::test_dashboard_preserves_large_decimal_days_and_due_dates 
+tests/test_dashboard.py::Stage2Dashboard::test_dashboard_preserves_large_decimal_days_and_due_dates PASSED [ 50%]
+tests/test_dashboard.py::Stage2Dashboard::test_dashboard_redacts_invalid_tokens_filters_before_limiting_and_refreshes PASSED [ 52%]
+tests/test_dashboard.py::Stage2Dashboard::test_dashboard_treats_an_angle_bracket_in_a_row_id_as_data PASSED [ 55%]
+tests/test_ecosystems.py::Stage2Ecosystems::test_budget_distinguishes_ecosystems_and_plain_deployments PASSED [ 58%]
+tests/test_ecosystems.py::Stage2Ecosystems::test_distinct_upgrade_targets_of_one_package_take_separate_slots PASSED [ 61%]
+tests/test_ecosystems.py::Stage2Ecosystems::test_equivalent_releases_and_inclusive_exclusive_range_bounds 
+tests/test_ecosystems.py::Stage2Ecosystems::test_equivalent_releases_and_inclusive_exclusive_range_bounds PASSED [ 64%]
+tests/test_ecosystems.py::Stage2Ecosystems::test_grouped_budget_must_include_all_eligible_deployments_when_a_slot_remains PASSED [ 67%]
+tests/test_ecosystems.py::Stage2Ecosystems::test_invalid_ecosystem_is_not_the_plain_default 
+tests/test_ecosystems.py::Stage2Ecosystems::test_invalid_ecosystem_is_not_the_plain_default PASSED [ 70%]
+tests/test_ecosystems.py::Stage2Ecosystems::test_package_identity_sort_and_filtered_page PASSED [ 73%]
+tests/test_ecosystems.py::Stage2Ecosystems::test_stage1_export_migrates_plain_but_replays_exact_legacy_responses PASSED [ 76%]
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position 
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_grammar_and_length_in_each_input_position PASSED [ 79%]
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem 
+tests/test_ecosystems.py::Stage2Ecosystems::test_version_order_chain_in_each_ecosystem PASSED [ 82%]
+tests/test_ecosystems.py::Stage2Ecosystems::test_yank_and_freeze_retry_order_and_plan_legality PASSED [ 85%]
+tests/test_restart.py::Stage2Restart::test_acknowledged_checkpoint_tail_refusal_and_rotation_survive_sigkill PASSED [ 88%]
+tests/test_restart.py::Stage2Restart::test_restart_after_state_replacement_does_not_resurrect_retired_state PASSED [ 91%]
+tests/test_restart.py::Stage2Restart::test_yank_freeze_and_remembered_refusal_survive_transfer_and_sigkill PASSED [ 94%]
+tests/load_check.py::Stage2Load::test_hot_package_with_180000_exposures_and_one_released_fix PASSED [ 97%]
+tests/transfer_check.py::Stage2Transfer::test_round_trip_54000_scans_within_transfer_timeouts 
+tests/transfer_check.py::Stage2Transfer::test_round_trip_54000_scans_within_transfer_timeouts PASSED [100%]
+
+=================================== FAILURES ===================================
+_ Stage2Transfer.test_round_trip_54000_scans_within_transfer_timeouts (transfer='export') _
+
+self = <transfer_check.Stage2Transfer testMethod=test_round_trip_54000_scans_within_transfer_timeouts>
+
+    def test_round_trip_54000_scans_within_transfer_timeouts(self):
+        teams = [{"team_id": f"team-{i}", "token": f"stage1-transfer-team-{i}"} for i in range(20)]
+        deployments = [
+            {"deployment_id": f"d-{i:03}", "team_id": teams[i % len(teams)]["team_id"],
+             "criticality": 3, "windows": [0]}
+            for i in range(300)
+        ]
+        reset = {
+            "teams": teams, "deployments": deployments,
+            **{f"{role}_token": TOKENS[role] for role in ("feed", "scanner", "ops")},
+        }
+        ecosystems = ("crane", "heron", "plain", "wren")
+        packages = [(ecosystems[i % len(ecosystems)], f"p{i:02}") for i in range(30)]
+        versions = ("1.0.0", "2.0.0")
+    
+        def scan(day):
+            return {"day": day, "packages": [
+                {"ecosystem": ecosystem, "package": package, "version": versions[day % 2]}
+                for ecosystem, package in packages
+            ]}
+    
+        def location(day, index):
+            deployment_id = deployments[index]["deployment_id"]
+            return f"/deployments/{deployment_id}/scans", f"scan-{day}-{deployment_id}"
+    
+        self.request("/_test/reset", 204, body=reset)
+        for ecosystem, package in packages:
+            for version in versions:
+                self.request("/releases", 201, caller="feed",
+                             body={**release(version, package=package), "ecosystem": ecosystem},
+                             key=f"release-{package}-{version}")
+    
+        samples = {(0, 0), (89, 149), (179, 299)}
+        responses = {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            for day in range(180):
+                raw = json.dumps(scan(day), separators=(",", ":")).encode()
+    
+                def report(index):
+                    path, key = location(day, index)
+                    reply = self.request(path, 200, caller="scanner", raw=raw, key=key)
+                    return reply if (day, index) in samples else None
+    
+                # All scans for this day must finish before the next day is sent.
+                for index, result in enumerate(pool.map(report, range(len(deployments)))):
+                    if result is not None:
+                        responses[day, index] = result
+    
+        before = self.request("/summary", 200, caller="ops")
+        self.assertEqual(before["day"], 179)
+    
+        started = time.monotonic()
+        # A longer client timeout lets the timing assertion report a slow response.
+        exported = CLIENT.get(self.base + "/_test/export", timeout=10)
+        export_time = time.monotonic() - started
+        self.assertEqual(exported.status_code, 200)
+        print(f"\nFull-quarter export: {len(exported.content):,} bytes in {export_time:.3f}s",
+              flush=True)
+    
+        self.request("/_test/reset", 204, body=reset)
+        self.assertEqual(self.request("/summary", 200, caller="ops")["day"], 0)
+        started = time.monotonic()
+        imported = CLIENT.post(self.base + "/_test/import", content=exported.content,
+                               headers={"Content-Type": "application/json"}, timeout=20)
+        import_time = time.monotonic() - started
+        print(f"Full-quarter import: {import_time:.3f}s", flush=True)
+        self.assertEqual(imported.status_code, 204)
+        self.assertEqual(self.request("/summary", 200, caller="ops"), before)
+    
+        for day, index in sorted(samples):
+            with self.subTest(day=day, deployment=deployments[index]["deployment_id"]):
+                path, key = location(day, index)
+                raw = json.dumps(scan(day), sort_keys=True, indent=1).encode()
+                self.assertEqual(self.request(path, 200, caller="scanner", raw=raw, key=key),
+                                 responses[day, index])
+        path, key = location(0, 0)
+        changed = self.request(path, 409, caller="scanner", body=scan(1), key=key)
+        self.assertEqual(changed["error"]["code"], "idempotency_key_reuse")
+        latest = self.request("/deployments/d-000", 200, caller="ops")["deployment"]
+        expected = sorted(scan(179)["packages"], key=lambda p: (p["ecosystem"], p["package"]))
+        self.assertEqual((latest["last_scan_day"], latest["packages"]), (179, expected))
+    
+        with self.subTest(transfer="export"):
+>           self.assertLess(export_time, 1, "full-quarter export exceeded 1 s")
+E           AssertionError: 1.0076895839883946 not less than 1 : full-quarter export exceeded 1 s
+
+tests/transfer_check.py:109: AssertionError
+=========================== short test summary info ============================
+SUBFAILED(transfer='export') tests/transfer_check.py::Stage2Transfer::test_round_trip_54000_scans_within_transfer_timeouts
+========= 1 failed, 34 passed, 163 subtests passed in 87.63s (0:01:27) =========
