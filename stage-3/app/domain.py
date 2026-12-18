@@ -22,7 +22,10 @@ _STAGE1_FIELDS = frozenset({
     "highest_day", "tokens", "deployments", "releases", "advisories",
     "exposures", "plans", "idempotency",
 })
-_STATE_FIELDS = _STAGE1_FIELDS | {"schema", "yanked", "freezes"}
+_STATE2_FIELDS = _STAGE1_FIELDS | {"schema", "yanked", "freezes"}
+_STATE_FIELDS = _STATE2_FIELDS | {
+    "release_requirements", "history_baseline_day", "history_base", "history",
+}
 
 
 def is_int(value, low=None, high=None) -> bool:
@@ -61,6 +64,13 @@ def fix_by(opened_day: int, severity: int) -> int:
 
 def _copy_range(item: dict) -> dict:
     return {"introduced": item["introduced"], "fixed": item["fixed"]}
+
+
+def _copy_requirements(rows: list[dict]) -> list[dict]:
+    return [
+        {"package": row["package"], "range": _copy_range(row["range"])}
+        for row in rows
+    ]
 
 
 def body_digest(body) -> dict:
@@ -167,6 +177,7 @@ class State:
         self.tokens: dict[str, dict] = {}
         self.deployments: dict[str, dict] = {}
         self.releases: dict[tuple[str, str], list] = {}
+        self.release_requirements: dict[tuple[str, str, str], list[dict]] = {}
         self.yanked: dict[tuple[str, str], set[str]] = {}
         self.freezes: dict[str, list[tuple[int, int]]] = {}
         self.advisories: dict[str, dict] = {}
@@ -174,6 +185,9 @@ class State:
         self.exposures: dict[tuple[str, str], dict] = {}
         self.plans: dict[int, dict] = {}
         self.idempotency: dict[tuple[str, str], dict] = {}
+        self.history_baseline_day = 0
+        self.history_base = None
+        self.history: list[dict] = []
 
     def caller_for(self, token: str):
         """Active caller scope (`feed`, `scanner`, `ops`, `team:<id>`), or None."""
@@ -206,6 +220,15 @@ class State:
         yanked = self.yanked.get(pkg, ())
         return [text for text in self.releases.get(pkg, ()) if text not in yanked]
 
+    def requirements_for(self, ecosystem: str, package: str, version: str) -> list[dict]:
+        """Return a defensive copy of requirements on the stored release."""
+        stored = self.stored_release(package, version, ecosystem)
+        if stored is None:
+            return []
+        return _copy_requirements(
+            self.release_requirements.get((ecosystem, package, stored), ())
+        )
+
     def frozen(self, deployment_id: str, day: int) -> bool:
         """True when `day` lies inside any freeze of this deployment."""
         return any(
@@ -237,9 +260,10 @@ class State:
             "exploited_day": advisory["exploited_day"],
         }
 
-    def exposure_view(self, exposure: dict) -> dict:
-        deployment = self.deployments[exposure["deployment_id"]]
-        advisory = self.advisories[exposure["advisory_id"]]
+    def exposure_view(self, exposure: dict, state_view=None) -> dict:
+        state = self if state_view is None else state_view
+        deployment = state.deployments[exposure["deployment_id"]]
+        advisory = state.advisories[exposure["advisory_id"]]
         ecosystem = exposure["ecosystem"]
         return {
             "deployment_id": exposure["deployment_id"],
@@ -249,26 +273,66 @@ class State:
             "version": deployment["packages"][(ecosystem, exposure["package"])],
             "opened_day": exposure["opened_day"],
             "fix_by": exposure["fix_by"],
-            "exploited": advisory["exploited_day"] is not None,
-            "overdue": self.highest_day > exposure["fix_by"],
+            "exploited": (
+                advisory["exploited_day"] is not None
+                and advisory["exploited_day"] <= state.highest_day
+            ),
+            "overdue": state.highest_day > exposure["fix_by"],
+            "via": state.via_for(exposure["deployment_id"], (ecosystem, exposure["package"])),
         }
 
-    def summary(self) -> dict:
+    def via_for(self, deployment_id: str, target: tuple[str, str]) -> list[str]:
+        """Top-level installed package names that can reach `target`."""
+        packages = self.deployments[deployment_id]["packages"]
+        vertices = set(packages)
+        edges = {vertex: [] for vertex in vertices}
+        indegree = {vertex: 0 for vertex in vertices}
+        for vertex, version in packages.items():
+            for requirement in self.requirements_for(*vertex, version):
+                child = (vertex[0], requirement["package"])
+                if child in vertices:
+                    edges[vertex].append(child)
+                    indegree[child] += 1
+        roots = sorted((vertex for vertex in vertices if indegree[vertex] == 0))
+        found = []
+        for root in roots:
+            pending = [root]
+            visited = set()
+            while pending:
+                vertex = pending.pop()
+                if vertex in visited:
+                    continue
+                visited.add(vertex)
+                if vertex == target:
+                    found.append(root)
+                    break
+                pending.extend(edges[vertex])
+        names = []
+        for _ecosystem_name, name in found:
+            if name not in names:
+                names.append(name)
+        return names
+
+    def summary(self, day: int | None = None) -> dict:
         """Fleet totals on the highest accepted day."""
-        day = self.highest_day
+        day = self.highest_day if day is None else day
         overdue = 0
         exploited_open = 0
         risk = 0
         for exposure in self.exposures.values():
             advisory = self.advisories[exposure["advisory_id"]]
             deployment = self.deployments[exposure["deployment_id"]]
-            if advisory["exploited_day"] is not None:
+            exploited = (
+                advisory["exploited_day"] is not None
+                and advisory["exploited_day"] <= day
+            )
+            if exploited:
                 exploited_open += 1
             late = day > exposure["fix_by"]
             if late:
                 overdue += 1
             factor = 10 if (
-                advisory["exploited_day"] is not None and advisory["exploited_day"] <= day
+                exploited
             ) else 1
             risk += deployment["criticality"] * advisory["severity"] * factor * (5 if late else 1)
         return {
@@ -310,10 +374,10 @@ class State:
         if day > self.highest_day:
             self.highest_day = day
 
-    def to_dict(self) -> dict:
+    def _core_dict(self) -> dict:
         """JSON-ready snapshot. Tuple keys are expanded; the planner index is rebuilt."""
         return {
-            "schema": 2,
+            "schema": 3,
             "highest_day": self.highest_day,
             "tokens": [
                 {
@@ -341,6 +405,16 @@ class State:
                 package_text(ecosystem, name): list(versions)
                 for (ecosystem, name), versions in self.releases.items()
             },
+            "release_requirements": [
+                {
+                    "ecosystem": ecosystem,
+                    "package": package,
+                    "version": version,
+                    "requires": _copy_requirements(requirements),
+                }
+                for (ecosystem, package, version), requirements
+                in self.release_requirements.items()
+            ],
             "yanked": {
                 package_text(ecosystem, name): sorted(
                     texts, key=lambda text, eco=ecosystem: version_key(text, eco),
@@ -399,6 +473,32 @@ class State:
                 for record in self.idempotency.values()
             ],
         }
+
+    def to_dict(self) -> dict:
+        data = self._core_dict()
+        if self.history_base is None:
+            base = self._core_dict()
+            base["idempotency"] = []
+            self.history_base = base
+            self.history_baseline_day = self.highest_day
+        data.update({
+            "history_baseline_day": self.history_baseline_day,
+            "history_base": self.history_base,
+            "history": self.history,
+        })
+        return data
+
+    def at_day(self, day: int) -> "State":
+        """Reconstruct a historical view without modifying this state."""
+        if not is_int(day, self.history_baseline_day, self.highest_day):
+            raise ValueError("day is outside retained history")
+        base = self.history_base if self.history_base is not None else self._core_dict()
+        view = State._from_core(base)
+        for event in self.history:
+            if event["day"] <= day:
+                view.apply(event, remember=False, track_history=False)
+        view.highest_day = day
+        return view
 
     @classmethod
     def from_dict(cls, data: dict) -> "State":
