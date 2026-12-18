@@ -1,0 +1,17 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/band-work/result/stage-2/../../../starfield-buildathon-2026/.venv/bin/python
+rootdir: /Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/band-work/result/stage-2
+plugins: anyio-4.16.0
+collecting ... collected 1 item
+
+tests/transfer_check.py::Stage2Transfer::test_round_trip_54000_scans_within_transfer_timeouts 
+Full-quarter export: 128,659,560 bytes in 0.688s
+Full-quarter import: 2.013s
+SUBPASSED(day=0, deployment='d-000')
+tests/transfer_check.py::Stage2Transfer::test_round_trip_54000_scans_within_transfer_timeouts SUBPASSED(day=89, deployment='d-149')
+tests/transfer_check.py::Stage2Transfer::test_round_trip_54000_scans_within_transfer_timeouts SUBPASSED(day=179, deployment='d-299')
+tests/transfer_check.py::Stage2Transfer::test_round_trip_54000_scans_within_transfer_timeouts SUBPASSED(transfer='export')
+tests/transfer_check.py::Stage2Transfer::test_round_trip_54000_scans_within_transfer_timeouts SUBPASSED(transfer='import')
+tests/transfer_check.py::Stage2Transfer::test_round_trip_54000_scans_within_transfer_timeouts PASSED
+
+=============== 1 passed, 5 subtests passed in 111.49s (0:01:51) ===============

@@ -1,0 +1,33 @@
+{
+  "workspace": "/Users/aleksstogrinec/Documents/Codex/2026-12-15/dct/work/NEXUS-Workspace/starfield-buildathon-2026/..",
+  "sessions": 6,
+  "models": {
+    "gpt-6-astra": {
+      "input": 1244389,
+      "cache_write": 0,
+      "cache_read": 55899254,
+      "output": 78751,
+      "first": "2026-12-16T13:06:15.123Z",
+      "last": "2026-12-18T13:10:42.736Z",
+      "sessions": 1
+    },
+    "codex-auto-review": {
+      "input": 471757,
+      "cache_write": 0,
+      "cache_read": 4400772,
+      "output": 7039,
+      "first": "2026-12-17T10:28:58.153Z",
+      "last": "2026-12-18T13:09:56.625Z",
+      "sessions": 2
+    },
+    "gpt-6-luna": {
+      "input": 616781,
+      "cache_write": 0,
+      "cache_read": 8114145,
+      "output": 37187,
+      "first": "2026-12-17T10:39:35.159Z",
+      "last": "2026-12-18T02:34:47.956Z",
+      "sessions": 3
+    }
+  }
+}
