@@ -68,8 +68,8 @@ The full confirmation log includes the data round-trip and idempotency checks. E
 - Git history preserves accepted Stage 1 and Stage 2 outputs.
 - FACTORY.md records setup, failures, usage limitations and intervention.
 - usage.json is the organizer collector output, including assisting sessions.
-- Authentic room export and recorded factory video remain outstanding.
+- Authentic room export is included. Recorded factory video remains outstanding.
 - Organizer review must determine eligibility.
 
 Speaker notes
-This outline is presentation content awaiting final slide layout. It must not be used as a substitute for the required factory video.
+This outline accompanies the seven-slide presentation in Spaces. It must not be used as a substitute for the required factory video.

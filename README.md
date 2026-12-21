@@ -13,6 +13,6 @@ The shipped Stage 1 and Stage 2 checks passed. The final independent Docker run 
 This was an assisted recovery run. Human-operated Codex intervention, private handoffs, test feedback and implementation guidance occurred after the initial dispatch. We do not claim compliance with the uninterrupted dark-factory autonomy rule. See FACTORY.md. Passing our tests does not establish organizer eligibility or hidden-test success.
 
 ## Submission readiness
-The authentic full Band room export and the required video recording remain outstanding. This branch is a preparation package, not a completed event submission. Do not fabricate room.json or present private activity as public room collaboration.
+The authentic full Band room export is included as room.json (3,847 messages, scope full). The required video recording remains outstanding. This branch is a preparation package, not a completed event submission. Do not fabricate room.json or present private activity as public room collaboration.
 
 All agents are stopped. Stage 3 work is retained separately in archive/exposure-paused-2026-12-18 and is excluded here.
